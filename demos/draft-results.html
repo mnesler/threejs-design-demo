@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Draft Results — MTG Draft Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #020010;
+    min-height: 100vh;
+    color: #e8e0ff;
+  }
+
+  #bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  header {
+    position: relative; z-index: 2;
+    padding: 28px 40px 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header a {
+    color: #7755cc;
+    text-decoration: none;
+    font-size: 14px;
+    opacity: .8;
+  }
+  header a:hover { opacity: 1; }
+  header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: #d0c8ff;
+  }
+  .subtitle {
+    position: relative; z-index: 2;
+    padding: 4px 40px 28px;
+    font-size: 14px;
+    color: #7766aa;
+  }
+
+  .grid {
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    padding: 0 40px 60px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .player-card {
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px;
+    padding: 28px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    transition: transform .2s, border-color .2s;
+    cursor: default;
+  }
+  .player-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,255,255,.18);
+  }
+
+  .avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: .04em;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.12);
+  }
+
+  .player-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: #e8e0ff;
+  }
+
+  .record-badge {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    padding: 3px 12px;
+    border-radius: 99px;
+  }
+  .record-badge.win  { background: rgba(0,200,80,.2);  color: #44ee88; border: 1px solid rgba(0,200,80,.35); }
+  .record-badge.loss { background: rgba(220,40,40,.2); color: #ff6666; border: 1px solid rgba(220,40,40,.35); }
+
+  .color-pips {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .pip {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.18);
+  }
+
+  .card-count {
+    font-size: 13px;
+    color: #8877bb;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .btn {
+    display: block;
+    text-align: center;
+    padding: 9px 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: opacity .15s;
+  }
+  .btn:hover { opacity: .8; }
+  .btn-primary {
+    background: rgba(120,80,220,.5);
+    border: 1px solid rgba(150,100,255,.4);
+    color: #d0b8ff;
+  }
+  .btn-secondary {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    color: #aaa0cc;
+  }
+
+  .section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: #5544aa;
+    align-self: flex-start;
+    margin-bottom: -6px;
+  }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 500px) {
+    .grid { grid-template-columns: 1fr; padding: 0 16px 40px; }
+    header { padding: 20px 16px 0; }
+    .subtitle { padding: 4px 16px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<header>
+  <a href="../index.html">← Gallery</a>
+  <h1>Draft Results</h1>
+</header>
+<p class="subtitle">Strixhaven Set Draft · 3 rounds complete</p>
+
+<div class="grid" id="player-grid"></div>
+
+<script>
+const PLAYERS = [
+  { name: 'You',  initials: 'ME', color: '#9900ff', record: '3-0' },
+  { name: 'Aria', initials: 'AR', color: '#00aaff', record: '2-1' },
+  { name: 'Kael', initials: 'KA', color: '#ff4422', record: '2-1' },
+  { name: 'Zora', initials: 'ZO', color: '#00cc66', record: '1-2' },
+  { name: 'Vex',  initials: 'VX', color: '#cc00ff', record: '1-2' },
+  { name: 'Lena', initials: 'LE', color: '#ffcc00', record: '0-3' },
+  { name: 'Rox',  initials: 'RX', color: '#ff6600', record: '2-1' },
+  { name: 'Nym',  initials: 'NY', color: '#00ccff', record: '1-2' },
+];
+
+const COLOR_PIPS = [
+  { name: 'W', color: '#f5f0d8' },
+  { name: 'U', color: '#4488cc' },
+  { name: 'B', color: '#9966bb' },
+  { name: 'R', color: '#cc4422' },
+  { name: 'G', color: '#228844' },
+];
+
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
+function isWinning(record) {
+  const [w] = record.split('-').map(Number);
+  return w >= 2;
+}
+
+const grid = document.getElementById('player-grid');
+
+PLAYERS.forEach((player, idx) => {
+  const rng = seededRandom(idx * 7919 + 31337);
+  const winning = isWinning(player.record);
+
+  const card = document.createElement('div');
+  card.className = 'player-card';
+
+  const pipOpacities = COLOR_PIPS.map(() => Math.round((rng() * 0.7 + 0.25) * 10) / 10);
+
+  card.innerHTML = `
+    <div class="avatar" style="background: ${player.color}33; border: 2px solid ${player.color}88;">
+      <span style="color:${player.color}">${player.initials}</span>
+    </div>
+    <div class="player-name">${player.name}</div>
+    <div class="record-badge ${winning ? 'win' : 'loss'}">${player.record}</div>
+    <div class="section-label">Colors drafted</div>
+    <div class="color-pips">
+      ${COLOR_PIPS.map((pip, i) => `
+        <div class="pip" title="${pip.name}" style="background:${pip.color}; opacity:${pipOpacities[i]};"></div>
+      `).join('')}
+    </div>
+    <div class="card-count">300 cards drafted</div>
+    <div class="actions">
+      <a class="btn btn-primary" href="card-pool.html?player=${idx}">View Card Pool</a>
+      <a class="btn btn-secondary" href="deck-builder.html?player=${idx}&deck=Main+Deck">Open Deck Builder</a>
+    </div>
+  `;
+
+  grid.appendChild(card);
+});
+</script>
+
+<script>
+(function () {
+  const canvas = document.getElementById('bg');
+  const ctx    = canvas.getContext('2d');
+  const tri    = document.createElement('canvas');
+  const triCtx = tri.getContext('2d');
+
+  function resize() {
+    canvas.width = tri.width  = innerWidth;
+    canvas.height = tri.height = innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const BUCKETS  = 24;
+  const STEP_HUE = 360 / BUCKETS;
+  const CAP      = 1200;
+  const upB   = Array.from({length: BUCKETS}, () => ({xy: new Float32Array(CAP), n: 0, sum: 0}));
+  const downB = Array.from({length: BUCKETS}, () => ({xy: new Float32Array(CAP), n: 0, sum: 0}));
+
+  function refreshGrid(W, H, CX, CY) {
+    triCtx.clearRect(0, 0, W, H);
+    const sz   = 96;
+    const s    = sz * 0.46;
+    const cols = Math.ceil(W / sz) + 3;
+    const rows = Math.ceil(H / (sz * .866)) + 3;
+
+    for (let b = 0; b < BUCKETS; b++) { upB[b].n = 0; upB[b].sum = 0; downB[b].n = 0; downB[b].sum = 0; }
+
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const x  = c * sz + (r & 1 ? sz * .5 : 0);
+        const y  = r * sz * .866;
+        const d  = Math.hypot(x - CX, y - CY) / Math.hypot(CX, CY);
+        const al = Math.max(0, (.55 - d * .48) * (.45 + Math.sin(t * 1.2 + d * 5) * .35));
+        if (al < 0.02) continue;
+        const hue = ((c * 22 + r * 15 + t * 38) % 360 + 360) % 360;
+        const bi  = Math.min(BUCKETS - 1, Math.floor(hue / STEP_HUE));
+        const ub  = upB[bi];
+        if (ub.n < CAP - 1) { ub.xy[ub.n++] = x; ub.xy[ub.n++] = y; ub.sum += al; }
+        if (al > 0.08) {
+          const db = downB[(bi + 12) % BUCKETS];
+          if (db.n < CAP - 1) { db.xy[db.n++] = x; db.xy[db.n++] = y; db.sum += al; }
+        }
+      }
+    }
+
+    triCtx.lineWidth = 1.0;
+    for (let b = 0; b < BUCKETS; b++) {
+      const ub = upB[b];
+      if (ub.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + t * 38},100%,76%,${Math.min(ub.sum / (ub.n >> 1) * 1.0, 0.72)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < ub.n; i += 2) {
+          const x = ub.xy[i], y = ub.xy[i+1];
+          triCtx.moveTo(x, y-s); triCtx.lineTo(x+s*.866, y+s*.5); triCtx.lineTo(x-s*.866, y+s*.5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+      const db = downB[b];
+      if (db.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + t * 38},100%,70%,${Math.min(db.sum / (db.n >> 1) * 0.7, 0.55)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < db.n; i += 2) {
+          const x = db.xy[i], y = db.xy[i+1];
+          triCtx.moveTo(x, y+s); triCtx.lineTo(x+s*.866, y-s*.5); triCtx.lineTo(x-s*.866, y-s*.5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+    }
+  }
+
+  let t = 0, frameN = 0;
+
+  function frame() {
+    const W = canvas.width, H = canvas.height;
+    const CX = W / 2, CY = H / 2;
+
+    ctx.fillStyle = '#020010';
+    ctx.fillRect(0, 0, W, H);
+
+    if (frameN % 8 === 0) refreshGrid(W, H, CX, CY);
+    ctx.drawImage(tri, 0, 0);
+
+    t += .009;
+    frameN++;
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deck Builder — MTG Draft Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse 90% 55% at 50% -5%, rgba(60,50,100,.55), transparent), #0d0d16;
+    min-height: 100vh;
+    color: #e8e0ff;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  header {
+    flex-shrink: 0;
+    background: rgba(13,13,22,.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header a { color: #7755cc; text-decoration: none; font-size: 13px; }
+  header a:hover { color: #aa88ff; }
+  .header-title { font-size: 16px; font-weight: 700; color: #d0c8ff; }
+
+  .layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── LEFT: pool ── */
+  .pool-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .filter-bar {
+    flex-shrink: 0;
+    padding: 12px 20px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .filter-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: #5544aa;
+    width: 40px;
+    flex-shrink: 0;
+  }
+  .filter-btn {
+    padding: 4px 11px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(255,255,255,.04);
+    color: #9988bb;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .filter-btn:hover { border-color: rgba(255,255,255,.22); color: #ccc; }
+  .filter-btn.active {
+    background: rgba(120,80,220,.3);
+    border-color: rgba(160,110,255,.45);
+    color: #d0b8ff;
+  }
+  .pip-btn {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.15);
+    cursor: pointer;
+    transition: all .15s;
+    font-size: 9px; font-weight: 700;
+    color: rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pip-btn:hover { border-color: rgba(255,255,255,.5); transform: scale(1.1); }
+  .pip-btn.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  .pip-btn.all-btn {
+    background: rgba(255,255,255,.1); color: #ccc;
+    border-radius: 99px; width: auto; padding: 0 10px;
+  }
+  .search-input {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: #e8e0ff;
+    font-size: 12px;
+    outline: none;
+    width: 160px;
+  }
+  .search-input:focus { border-color: rgba(160,110,255,.4); }
+  .search-input::placeholder { color: #5544aa; }
+
+  .pool-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+  }
+  .pool-scroll::-webkit-scrollbar { width: 6px; }
+  .pool-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 3px; }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .card-item {
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform .15s, border-color .15s, opacity .2s;
+    position: relative;
+  }
+  .card-item:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.22); }
+  .card-item.in-deck {
+    opacity: 0.32;
+    filter: grayscale(0.5);
+  }
+  .card-item.in-deck:hover {
+    opacity: 0.55;
+    border-color: rgba(255,100,100,.35);
+  }
+  .in-deck-badge {
+    position: absolute;
+    top: 4px; right: 4px;
+    background: rgba(200,50,50,.8);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    display: none;
+  }
+  .card-item.in-deck .in-deck-badge { display: block; }
+
+  .card-img-wrap {
+    aspect-ratio: 5/7;
+    background: rgba(255,255,255,.03);
+    overflow: hidden;
+    position: relative;
+  }
+  .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-img-placeholder {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 4px; padding: 8px; text-align: center;
+  }
+  .card-type-icon { font-size: 22px; opacity: .4; }
+
+  .card-info { padding: 6px 8px; }
+  .card-name { font-size: 10px; font-weight: 600; color: #ccc; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; }
+  .card-type-label { font-size: 9px; color: #665588; }
+  .card-cmc { font-size: 10px; font-weight: 700; color: #9977cc; background: rgba(120,80,200,.2); width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .color-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  .sentinel { height: 40px; }
+  .empty-state { grid-column: 1/-1; text-align: center; padding: 40px 20px; color: #5544aa; font-size: 14px; }
+
+  /* ── RIGHT: deck panel ── */
+  .deck-panel {
+    width: 280px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0,0,0,.35);
+    border-left: 1px solid rgba(255,255,255,.08);
+    overflow: hidden;
+  }
+
+  .deck-header {
+    flex-shrink: 0;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+  }
+  .deck-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #d0c8ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .deck-count {
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .deck-count.ok { color: #44ee88; }
+  .deck-count.low { color: #ff6666; }
+
+  .deck-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 0;
+  }
+  .deck-scroll::-webkit-scrollbar { width: 4px; }
+  .deck-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 2px; }
+
+  .deck-section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: #5544aa;
+    padding: 8px 18px 4px;
+  }
+
+  .deck-card-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 18px;
+    cursor: pointer;
+    transition: background .12s;
+    border-radius: 4px;
+  }
+  .deck-card-row:hover { background: rgba(255,80,80,.1); }
+  .deck-card-row:hover .remove-btn { opacity: 1; }
+
+  .deck-row-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .deck-row-name { flex: 1; font-size: 12px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deck-row-cmc { font-size: 11px; color: #665588; flex-shrink: 0; width: 16px; text-align: right; }
+  .remove-btn { font-size: 14px; color: #ff6666; opacity: 0; flex-shrink: 0; line-height: 1; transition: opacity .12s; }
+
+  .deck-footer {
+    flex-shrink: 0;
+    padding: 14px 18px;
+    border-top: 1px solid rgba(255,255,255,.07);
+  }
+  .export-btn {
+    width: 100%;
+    padding: 10px;
+    background: rgba(120,80,220,.4);
+    border: 1px solid rgba(160,110,255,.4);
+    border-radius: 8px;
+    color: #d0b8ff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .export-btn:hover { opacity: .8; }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="javascript:history.back()">← Back</a>
+  <span class="header-title" id="header-title">Deck Builder</span>
+</header>
+
+<div class="layout">
+  <!-- Pool -->
+  <div class="pool-panel">
+    <div class="filter-bar">
+      <div class="filter-row">
+        <span class="filter-label">Color</span>
+        <button class="pip-btn all-btn active" data-color="all">All</button>
+        <button class="pip-btn active" data-color="W" style="background:#f5f0d8;" title="White">W</button>
+        <button class="pip-btn active" data-color="U" style="background:#4488cc;" title="Blue">U</button>
+        <button class="pip-btn active" data-color="B" style="background:#9966bb;" title="Black">B</button>
+        <button class="pip-btn active" data-color="R" style="background:#cc4422;" title="Red">R</button>
+        <button class="pip-btn active" data-color="G" style="background:#228844;" title="Green">G</button>
+        <button class="pip-btn active" data-color="C" style="background:#aaa;" title="Colorless">C</button>
+        <button class="pip-btn active" data-color="M" style="background:linear-gradient(135deg,#f5f0d8,#4488cc,#9966bb,#cc4422,#228844);" title="Multi">M</button>
+        <input class="search-input" id="search-input" type="text" placeholder="Search cards…">
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Type</span>
+        <button class="filter-btn active" data-type="all">All</button>
+        <button class="filter-btn" data-type="Creature">Creature</button>
+        <button class="filter-btn" data-type="Instant">Instant</button>
+        <button class="filter-btn" data-type="Sorcery">Sorcery</button>
+        <button class="filter-btn" data-type="Enchantment">Enchantment</button>
+        <button class="filter-btn" data-type="Artifact">Artifact</button>
+        <button class="filter-btn" data-type="Planeswalker">Planeswalker</button>
+        <button class="filter-btn" data-type="Land">Land</button>
+      </div>
+    </div>
+    <div class="pool-scroll" id="pool-scroll">
+      <div class="card-grid" id="card-grid"></div>
+      <div class="sentinel" id="sentinel"></div>
+    </div>
+  </div>
+
+  <!-- Deck -->
+  <div class="deck-panel">
+    <div class="deck-header">
+      <div class="deck-name" id="deck-name">My Deck</div>
+      <div class="deck-count low" id="deck-count">0 / 40 cards</div>
+    </div>
+    <div class="deck-scroll" id="deck-scroll"></div>
+    <div class="deck-footer">
+      <button class="export-btn" id="export-btn">Export Deck</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const playerIdx = parseInt(params.get('player') || '0', 10);
+const deckName = decodeURIComponent(params.get('deck') || 'My Deck');
+
+document.getElementById('header-title').textContent = deckName;
+document.getElementById('deck-name').textContent = deckName;
+
+// ── Rate-limited Scryfall loader (shared with card-pool) ──────────────────
+const _imgCache   = new Map();
+const _imgWaiters = new Map();
+const _loadQueue  = [];
+let   _queueRunning = false;
+
+function requestImage(imgEl, card) {
+  const key = card.name;
+  if (_imgCache.has(key))   { imgEl.src = _imgCache.get(key); return; }
+  if (_imgWaiters.has(key)) { _imgWaiters.get(key).push(imgEl); return; }
+  _imgWaiters.set(key, [imgEl]);
+  _loadQueue.push(card);
+  if (!_queueRunning) _drainQueue();
+}
+
+async function _drainQueue() {
+  if (!_loadQueue.length) { _queueRunning = false; return; }
+  _queueRunning = true;
+  const card = _loadQueue.shift();
+  const url  = await _resolveImage(card);
+  if (url) {
+    _imgCache.set(card.name, url);
+    _imgWaiters.get(card.name)?.forEach(el => { el.src = url; });
+  }
+  _imgWaiters.delete(card.name);
+  setTimeout(_drainQueue, 145);
+}
+
+async function _resolveImage(card) {
+  try {
+    const r = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(card.name)}`);
+    if (r.ok) {
+      const d = await r.json();
+      return d.image_uris?.normal ?? d.card_faces?.[0]?.image_uris?.normal ?? null;
+    }
+  } catch {}
+  try {
+    const cq = card.colors.length === 0 ? 'c:colorless'
+              : card.colors.length  > 1 ? 'c:m'
+              : `c:${card.colors[0].toLowerCase()}`;
+    const tq = `t:${card.type.split(' ')[0].toLowerCase()}`;
+    const r  = await fetch(`https://api.scryfall.com/cards/random?q=${cq}+${tq}`);
+    if (r.ok) {
+      const d = await r.json();
+      return d.image_uris?.normal ?? d.card_faces?.[0]?.image_uris?.normal ?? null;
+    }
+  } catch {}
+  return null;
+}
+// ──────────────────────────────────────────────────────────────────────────
+
+const COLOR_MAP = { W: '#f5f0d8', U: '#4488cc', B: '#9966bb', R: '#cc4422', G: '#228844' };
+const TYPE_ICONS = {
+  Creature: '🐉', Instant: '⚡', Sorcery: '✨', Enchantment: '🌀',
+  Artifact: '⚙️', Planeswalker: '🌟', Land: '🏔️'
+};
+const TYPE_ORDER = ['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Land'];
+
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
+function buildPool(cards, playerIdx) {
+  const rng = seededRandom(playerIdx * 6971 + 12345);
+  const shuffled = [...cards].sort(() => rng() - 0.5);
+  const pool = shuffled.slice(0, Math.min(200, shuffled.length));
+  while (pool.length < 300) {
+    const extra = { ...shuffled[pool.length % shuffled.length], id: 10000 + pool.length };
+    pool.push(extra);
+  }
+  return pool;
+}
+
+let pool = [];
+let filteredPool = [];
+let renderedCount = 0;
+const BATCH = 40;
+const deck = new Map(); // card.id → card
+let activeColors = new Set(['all']);
+let activeType = 'all';
+let searchQuery = '';
+const cardEls = new Map(); // card.id → DOM element
+
+function getColorCategory(card) {
+  if (card.colors.length === 0) return 'C';
+  if (card.colors.length > 1) return 'M';
+  return card.colors[0];
+}
+
+function applyFilters() {
+  filteredPool = pool.filter(card => {
+    const cat = getColorCategory(card);
+    const colorMatch = activeColors.has('all') || activeColors.has(cat);
+    const typeMatch = activeType === 'all' || card.type === activeType;
+    const searchMatch = !searchQuery || card.name.toLowerCase().includes(searchQuery);
+    return colorMatch && typeMatch && searchMatch;
+  });
+  renderedCount = 0;
+  cardEls.clear();
+  document.getElementById('card-grid').innerHTML = '';
+  loadMore();
+}
+
+function loadMore() {
+  const grid = document.getElementById('card-grid');
+  if (renderedCount >= filteredPool.length) {
+    if (filteredPool.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No cards match filters.';
+      grid.appendChild(empty);
+    }
+    return;
+  }
+  const batch = filteredPool.slice(renderedCount, renderedCount + BATCH);
+  batch.forEach(card => {
+    const el = createCardEl(card);
+    cardEls.set(card.id, el);
+    grid.appendChild(el);
+  });
+  renderedCount += batch.length;
+}
+
+function getCardDotColor(card) {
+  if (card.colors.length === 0) return '#aaa';
+  if (card.colors.length > 1) return 'linear-gradient(135deg,' + card.colors.map(c => COLOR_MAP[c]).join(',') + ')';
+  return COLOR_MAP[card.colors[0]] || '#aaa';
+}
+
+function createCardEl(card) {
+  const wrap = document.createElement('div');
+  wrap.className = 'card-item' + (deck.has(card.id) ? ' in-deck' : '');
+
+  const colors = card.colors;
+  let dotHTML = '';
+  if (colors.length === 0) {
+    dotHTML = `<div class="color-dot" style="background:#aaa;"></div>`;
+  } else {
+    dotHTML = colors.slice(0, 3).map(c =>
+      `<div class="color-dot" style="background:${COLOR_MAP[c] || '#aaa'};"></div>`
+    ).join('');
+  }
+
+  wrap.innerHTML = `
+    <div class="in-deck-badge">✓</div>
+    <div class="card-img-wrap">
+      <div class="card-img-placeholder">
+        <div class="card-type-icon">${TYPE_ICONS[card.type] || '🃏'}</div>
+      </div>
+    </div>
+    <div class="card-info">
+      <div class="card-name">${card.name}</div>
+      <div class="card-meta">
+        <div style="display:flex;gap:3px;align-items:center;">${dotHTML}</div>
+        <div class="card-cmc">${card.cmc}</div>
+      </div>
+      <div class="card-type-label">${card.type}</div>
+    </div>
+  `;
+
+  const imgWrap = wrap.querySelector('.card-img-wrap');
+  const obs = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting) {
+      obs.disconnect();
+      const img = new Image();
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      img.alt = card.name;
+      img.onload = () => { imgWrap.innerHTML = ''; imgWrap.appendChild(img); };
+      requestImage(img, card);
+    }
+  }, { rootMargin: '400px' });
+  obs.observe(imgWrap);
+
+  wrap.addEventListener('click', () => toggleCard(card));
+  return wrap;
+}
+
+function toggleCard(card) {
+  if (deck.has(card.id)) {
+    deck.delete(card.id);
+  } else {
+    deck.set(card.id, card);
+  }
+  // Update all instances in pool view
+  const el = cardEls.get(card.id);
+  if (el) el.classList.toggle('in-deck', deck.has(card.id));
+  renderDeck();
+}
+
+function renderDeck() {
+  const count = deck.size;
+  const countEl = document.getElementById('deck-count');
+  countEl.textContent = `${count} / 40 cards`;
+  countEl.className = 'deck-count ' + (count >= 40 ? 'ok' : 'low');
+
+  const scroll = document.getElementById('deck-scroll');
+  scroll.innerHTML = '';
+
+  const byType = {};
+  TYPE_ORDER.forEach(t => byType[t] = []);
+  deck.forEach(card => {
+    const t = TYPE_ORDER.includes(card.type) ? card.type : 'Creature';
+    byType[t].push(card);
+  });
+
+  TYPE_ORDER.forEach(type => {
+    const cards = byType[type];
+    if (!cards.length) return;
+    cards.sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name));
+
+    const label = document.createElement('div');
+    label.className = 'deck-section-label';
+    label.textContent = `${type} (${cards.length})`;
+    scroll.appendChild(label);
+
+    cards.forEach(card => {
+      const dotColor = getCardDotColor(card);
+      const row = document.createElement('div');
+      row.className = 'deck-card-row';
+      const dotStyle = dotColor.startsWith('linear') ?
+        `background:${dotColor};` : `background:${dotColor};`;
+      row.innerHTML = `
+        <div class="deck-row-dot" style="${dotStyle}"></div>
+        <span class="deck-row-name">${card.name}</span>
+        <span class="deck-row-cmc">${card.cmc}</span>
+        <span class="remove-btn" title="Remove">×</span>
+      `;
+      row.addEventListener('click', () => toggleCard(card));
+      scroll.appendChild(row);
+    });
+  });
+}
+
+// Filters
+document.querySelectorAll('[data-color]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const c = btn.dataset.color;
+    if (c === 'all') {
+      activeColors = new Set(['all']);
+      document.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('active', b.dataset.color === 'all'));
+    } else {
+      activeColors.delete('all');
+      document.querySelector('[data-color="all"]').classList.remove('active');
+      if (activeColors.has(c)) { activeColors.delete(c); btn.classList.remove('active'); }
+      else { activeColors.add(c); btn.classList.add('active'); }
+      if (activeColors.size === 0) {
+        activeColors.add('all');
+        document.querySelector('[data-color="all"]').classList.add('active');
+      }
+    }
+    applyFilters();
+  });
+});
+
+document.querySelectorAll('[data-type]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeType = btn.dataset.type;
+    document.querySelectorAll('[data-type]').forEach(b => b.classList.toggle('active', b.dataset.type === activeType));
+    applyFilters();
+  });
+});
+
+let searchTimer;
+document.getElementById('search-input').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    applyFilters();
+  }, 200);
+});
+
+// Pagination
+const pageObs = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) loadMore();
+}, { rootMargin: '300px' });
+pageObs.observe(document.getElementById('sentinel'));
+
+// Export
+document.getElementById('export-btn').addEventListener('click', () => {
+  if (deck.size === 0) { alert('Add some cards to your deck first!'); return; }
+  const lines = [];
+  TYPE_ORDER.forEach(type => {
+    const cards = [...deck.values()].filter(c => c.type === type);
+    if (cards.length) {
+      lines.push(`// ${type} (${cards.length})`);
+      cards.sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name)).forEach(c => lines.push(`1 ${c.name}`));
+    }
+  });
+  alert(`Deck: ${deckName}\n\n${lines.join('\n')}`);
+});
+
+// Load data
+fetch('./data/cards.json')
+  .then(r => r.json())
+  .then(data => {
+    pool = buildPool(data.cards, playerIdx);
+    applyFilters();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Draft Table · anime.js</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -5%, rgba(60,50,100,.55), transparent),
+    #0d0d16;
+  height: 100vh;
+  overflow: hidden;
+  font-family: 'Palatino Linotype', Palatino, serif;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ══ NAV ══ */
+#topbar {
+  position: relative; z-index: 10;
+  height: 54px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  background: rgba(2,0,16,.8);
+  backdrop-filter: blur(14px);
+}
+
+#back-link {
+  color: rgba(160,100,255,.65); text-decoration: none;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  transition: color .2s;
+}
+#back-link:hover { color: rgba(210,160,255,1); }
+
+#draft-state {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: rgba(255,255,255,.4);
+}
+#draft-state .sep { color: rgba(255,255,255,.15); }
+#draft-state em { color: rgba(190,140,255,.9); font-style: normal; font-weight: 900; }
+#direction-badge {
+  font-size: 10px; letter-spacing: 1px;
+  color: rgba(0,200,255,.5);
+  border: 1px solid rgba(0,200,255,.2);
+  border-radius: 10px; padding: 1px 8px;
+}
+
+/* timer */
+#timer-wrap {
+  position: relative; width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+}
+#timer-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.t-bg { fill: none; stroke: rgba(255,255,255,.07); stroke-width: 3; }
+.t-fg { fill: none; stroke: #8800ff; stroke-width: 3; stroke-linecap: round;
+  stroke-dasharray: 119.4; stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear, stroke .4s;
+}
+#timer-text {
+  font-size: 12px; font-weight: 900; letter-spacing: 0; z-index: 1;
+  color: rgba(255,255,255,.8);
+}
+
+/* ══ TABLE ══ */
+#table-section {
+  flex-shrink: 0;
+  height: 230px;
+  position: relative; z-index: 2;
+  perspective: 560px;
+  perspective-origin: 50% 55%;
+}
+
+#table-scene {
+  width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(24deg);
+  position: relative;
+}
+
+/* wood rail outer ring */
+#table-rail {
+  position: absolute;
+  width: 72%; height: 82%;
+  left: 14%; top: 9%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%,
+    #3a2208, #251505, #1a0d03);
+  box-shadow:
+    0 6px 32px rgba(0,0,0,.7),
+    0 0 0 1px rgba(100,60,20,.35),
+    inset 0 1px 3px rgba(255,200,80,.06);
+}
+
+/* felt surface inset inside rail */
+#table-surface {
+  position: absolute;
+  width: 64%; height: 72%;
+  left: 18%; top: 14%;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(0deg,   transparent, transparent 3px, rgba(0,0,0,.05) 3px, rgba(0,0,0,.05) 4px),
+    repeating-linear-gradient(90deg,  transparent, transparent 3px, rgba(0,0,0,.05) 3px, rgba(0,0,0,.05) 4px),
+    radial-gradient(ellipse at 48% 36%, #1d6128, #0f3d18, #073010);
+  box-shadow:
+    inset 0 4px 18px rgba(0,0,0,.6),
+    inset 0 0 40px rgba(0,60,0,.25),
+    0 0 0 1px rgba(10,50,10,.5);
+}
+
+/* subtle overhead lamp highlight on felt */
+#table-surface::after {
+  content: '';
+  position: absolute;
+  width: 55%; height: 45%;
+  left: 22%; top: 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255,255,220,.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* direction arrow on table */
+#pass-arrow {
+  position: absolute;
+  width: 64%; height: 72%;
+  left: 18%; top: 14%;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(180,220,180,.2);
+  pointer-events: none;
+}
+
+.seat {
+  position: absolute;
+  transform: translateX(-50%) translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  z-index: 5;
+}
+
+.avatar-wrap {
+  position: relative;
+  width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.avatar-ring {
+  position: absolute; inset: -3px; border-radius: 50%;
+  border: 2px solid var(--pc, #8800ff);
+  opacity: .4;
+  transition: opacity .3s, box-shadow .3s;
+}
+
+.seat.active .avatar-ring {
+  opacity: 1;
+  animation: seatPulse .9s ease-in-out infinite alternate;
+}
+@keyframes seatPulse {
+  from { box-shadow: 0 0 6px var(--pc), 0 0 16px var(--pc); }
+  to   { box-shadow: 0 0 18px var(--pc), 0 0 50px var(--pc); }
+}
+.seat.picking .avatar-ring {
+  opacity: .85;
+  box-shadow: 0 0 10px var(--pc), 0 0 30px var(--pc);
+}
+
+.avatar-inner {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%,
+    color-mix(in srgb, var(--pc, #8800ff) 50%, #1a0030),
+    color-mix(in srgb, var(--pc, #8800ff) 12%, #040012)
+  );
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 900; letter-spacing: .5px;
+  color: rgba(255,255,255,.88);
+  user-select: none; overflow: hidden;
+}
+
+/* avatar image slot — ready for real photos */
+.avatar-img {
+  width: 100%; height: 100%;
+  object-fit: cover; border-radius: 50%;
+  display: none; /* shown when src is set */
+}
+.avatar-img.loaded { display: block; }
+
+.seat-name {
+  font-size: 8.5px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: rgba(255,255,255,.35); white-space: nowrap;
+  transition: color .3s;
+}
+.seat.active .seat-name { color: rgba(255,255,255,.8); }
+.seat.human-seat .seat-name { color: rgba(200,150,255,.75); }
+
+.seat-picks {
+  font-size: 7.5px; letter-spacing: .5px;
+  color: rgba(255,255,255,.2);
+}
+
+/* pack dot — shows when player has a pack waiting */
+.pack-dot {
+  position: absolute; top: -2px; right: -2px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--pc, #8800ff);
+  box-shadow: 0 0 5px var(--pc, #8800ff);
+  opacity: 0; transition: opacity .3s;
+}
+.seat.has-pack .pack-dot { opacity: .9; }
+
+/* ══ PACK / CARD AREA ══ */
+#pack-section {
+  flex: 1; min-height: 0;
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 6px 16px 0;
+  gap: 8px;
+}
+
+#action-label {
+  font-size: 10px; letter-spacing: 4px; text-transform: uppercase;
+  color: rgba(160,100,255,.55);
+  height: 16px; flex-shrink: 0;
+}
+
+#card-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  width: 100%;
+  max-width: 520px;
+  flex-shrink: 0;
+}
+
+.draft-card {
+  position: relative;
+  aspect-ratio: 63 / 88;
+  border-radius: 7px;
+  overflow: visible;
+  cursor: pointer;
+  transition: transform .18s cubic-bezier(.2,.8,.3,1.2), box-shadow .18s;
+  will-change: transform;
+}
+
+.draft-card-inner {
+  width: 100%; height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.08);
+  background: #040018;
+  position: relative;
+}
+
+.draft-card img {
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  pointer-events: none;
+}
+
+.draft-card .card-glow {
+  position: absolute; inset: 0; border-radius: 7px;
+  background: radial-gradient(circle at 50% 25%, rgba(200,160,255,.28), transparent 70%);
+  opacity: 0; pointer-events: none;
+  transition: opacity .18s;
+}
+
+.draft-card:hover {
+  transform: translateY(-10px) scale(1.07);
+  box-shadow: 0 14px 40px rgba(120,40,255,.55), 0 0 0 1px rgba(180,120,255,.3);
+  z-index: 20;
+}
+.draft-card:hover .card-glow { opacity: 1; }
+
+.draft-card .card-name-tip {
+  position: absolute; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px; letter-spacing: .8px; white-space: nowrap;
+  color: rgba(255,255,255,.7);
+  background: rgba(10,0,30,.85);
+  border: 1px solid rgba(180,100,255,.25);
+  border-radius: 4px; padding: 3px 7px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s;
+}
+.draft-card:hover .card-name-tip { opacity: 1; }
+
+/* card fallback (no image) */
+.card-fallback {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.card-fallback .cf-symbol { font-size: 20px; opacity: .3; }
+.card-fallback .cf-name {
+  font-size: 7px; letter-spacing: .5px; line-height: 1.4;
+  text-align: center; color: rgba(255,255,255,.4); padding: 0 6px;
+}
+
+/* ══ POOL ══ */
+#pool-bar {
+  flex-shrink: 0;
+  height: 96px;
+  border-top: 1px solid rgba(255,255,255,.05);
+  background: rgba(2,0,16,.65);
+  backdrop-filter: blur(10px);
+  display: flex; align-items: center;
+  padding: 0 18px; gap: 14px;
+  position: relative; z-index: 5;
+}
+
+#pool-label {
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: rgba(160,100,255,.45); white-space: nowrap; flex-shrink: 0;
+}
+#pool-count {
+  display: inline-block;
+  background: rgba(120,0,255,.25); border-radius: 10px; padding: 1px 7px;
+  color: rgba(180,130,255,.85); font-size: 9px;
+}
+
+#pool-cards {
+  display: flex; gap: 5px; align-items: center;
+  overflow-x: auto; flex: 1;
+  padding: 6px 0; scrollbar-width: none;
+}
+#pool-cards::-webkit-scrollbar { display: none; }
+
+.pool-card {
+  flex-shrink: 0;
+  width: 50px; height: 70px;
+  border-radius: 5px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.09);
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+  background: #040018;
+}
+.pool-card:hover {
+  transform: translateY(-8px) scale(1.1);
+  box-shadow: 0 10px 28px rgba(120,0,255,.55);
+  z-index: 10;
+}
+.pool-card img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ══ WAITING OVERLAY ══ */
+#waiting-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0;
+  transition: opacity .3s;
+}
+#waiting-overlay.show { opacity: 1; pointer-events: auto; }
+
+#waiting-label {
+  font-size: 10px; letter-spacing: 4px; text-transform: uppercase;
+  color: rgba(160,100,255,.55);
+  animation: wPulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes wPulse {
+  from { opacity: .35; } to { opacity: 1; }
+}
+
+/* ══ LOADING ══ */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 200;
+  background: #020010;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+  color: rgba(160,100,255,.8);
+  font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+}
+.spinner {
+  width: 44px; height: 44px;
+  border: 2px solid rgba(100,0,255,.15);
+  border-top-color: rgba(180,100,255,.9);
+  border-radius: 50%;
+  animation: spin .85s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══ COMPLETE OVERLAY ══ */
+#complete-overlay {
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(2,0,16,.92);
+  backdrop-filter: blur(14px);
+  display: none; align-items: center; justify-content: center;
+}
+#complete-overlay.show { display: flex; }
+#complete-box {
+  text-align: center; max-width: 880px; width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+  padding: 0 24px;
+}
+#complete-box h2 {
+  font-size: clamp(28px, 4vw, 48px); font-style: italic;
+  background: linear-gradient(135deg, #00d4ff, #a000ff, #ff00cc);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+#complete-box p {
+  font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(255,255,255,.35);
+}
+#complete-pool {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  max-height: 340px; overflow-y: auto; padding: 4px;
+  scrollbar-width: thin; scrollbar-color: rgba(120,0,255,.4) transparent;
+}
+.complete-card {
+  width: 54px; height: 75px; border-radius: 5px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.1); background: #040018;
+  transition: transform .15s;
+  cursor: default;
+}
+.complete-card:hover { transform: scale(1.12); z-index: 5; }
+.complete-card img { width: 100%; height: 100%; object-fit: cover; }
+
+.complete-actions {
+  display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+}
+.complete-btn {
+  display: inline-block;
+  padding: 12px 36px; border-radius: 40px;
+  font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+  color: #fff; text-decoration: none; font-family: inherit; cursor: pointer;
+  border: none;
+}
+.complete-btn.primary {
+  background: linear-gradient(90deg, #5500aa, #aa00ff, #ff00aa, #aa00ff, #5500aa);
+  background-size: 300% 100%;
+  animation: btnShift 4s linear infinite;
+}
+@keyframes btnShift { to { background-position: 300% 0; } }
+.complete-btn.secondary {
+  background: transparent;
+  border: 1px solid rgba(160,80,255,.4);
+  color: rgba(180,130,255,.7);
+}
+</style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="spinner"></div>
+  <span>Shuffling packs…</span>
+</div>
+
+<!-- NAV -->
+<nav id="topbar">
+  <a href="../index.html" id="back-link">← Gallery</a>
+  <div id="draft-state">
+    <span>Pack <em id="pack-num">1</em> of 3</span>
+    <span class="sep">·</span>
+    <span>Pick <em id="pick-num">1</em> of 15</span>
+    <span class="sep">·</span>
+    <span id="direction-badge">↻ Passing left</span>
+  </div>
+  <div id="timer-wrap">
+    <svg id="timer-ring" viewBox="0 0 42 42">
+      <circle class="t-bg" cx="21" cy="21" r="19"/>
+      <circle class="t-fg" id="timer-fg" cx="21" cy="21" r="19"/>
+    </svg>
+    <span id="timer-text">45</span>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div id="main" style="flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:2;">
+
+  <!-- TABLE -->
+  <div id="table-section">
+    <div id="table-scene">
+      <div id="table-rail"></div>
+      <div id="table-surface"></div>
+      <div id="pass-arrow"></div>
+      <!-- seats built by JS -->
+    </div>
+  </div>
+
+  <!-- PACK -->
+  <div id="pack-section">
+    <div id="action-label">Choose a card</div>
+    <div id="card-grid"></div>
+    <div id="waiting-overlay">
+      <span id="waiting-label">Other players are picking…</span>
+    </div>
+  </div>
+
+  <!-- POOL -->
+  <div id="pool-bar">
+    <div id="pool-label">Your picks <span id="pool-count">0</span></div>
+    <div id="pool-cards"></div>
+  </div>
+
+</div>
+
+<!-- COMPLETE -->
+<div id="complete-overlay">
+  <div id="complete-box">
+    <h2>Draft Complete</h2>
+    <p>You drafted <strong id="final-count">0</strong> cards across 3 packs</p>
+    <div id="complete-pool"></div>
+    <div class="complete-actions">
+      <button class="complete-btn primary" onclick="location.href='../index.html'">Back to Gallery</button>
+      <button class="complete-btn secondary" onclick="restartDraft()">Draft Again</button>
+    </div>
+  </div>
+</div>
+
+<script src="../node_modules/animejs/dist/bundles/anime.umd.js"></script>
+<script>
+'use strict';
+const { animate } = anime;
+
+// ═══════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════
+const PLAYERS = [
+  { name: 'You',    initials: 'ME', color: '#9900ff', human: true  },
+  { name: 'Aria',   initials: 'AR', color: '#00aaff', human: false },
+  { name: 'Kael',   initials: 'KA', color: '#ff4422', human: false },
+  { name: 'Zora',   initials: 'ZO', color: '#00cc66', human: false },
+  { name: 'Vex',    initials: 'VX', color: '#cc00ff', human: false },
+  { name: 'Lena',   initials: 'LE', color: '#ffcc00', human: false },
+  { name: 'Rox',    initials: 'RX', color: '#ff6600', human: false },
+  { name: 'Nym',    initials: 'NY', color: '#00ccff', human: false },
+];
+
+// Seat positions: angles in degrees from positive x-axis, counterclockwise in math = clockwise visually
+// Player 0 at bottom, going clockwise: 0→1→2→...→7
+const SEAT_ANGLES_DEG = [-90, -45, 0, 45, 90, 135, 180, -135];
+const RX = 38, RY = 28; // % of table-scene
+
+const TIMER_TOTAL = 45;
+const CIRC = 2 * Math.PI * 19; // r=19
+
+const AI_DELAYS = [600, 900, 750, 1100, 500, 850, 700]; // ms per AI player
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let cardPool   = [];
+let packNum    = 1;  // 1–3
+let pickNum    = 1;  // 1–15
+// Direction: pack 1 & 3 pass left (+1 idx), pack 2 passes right (-1 idx)
+let packDir    = 1;
+let currentPacks = Array.from({length: 8}, () => []); // card arrays per player
+let pools        = Array.from({length: 8}, () => []); // drafted cards per player
+let timerInterval = null;
+let timerRemaining = TIMER_TOTAL;
+let picking = false;
+
+// ═══════════════════════════════════════════
+// SEAT DOM
+// ═══════════════════════════════════════════
+function buildSeats() {
+  const scene = document.getElementById('table-scene');
+  PLAYERS.forEach((p, i) => {
+    const a = SEAT_ANGLES_DEG[i] * Math.PI / 180;
+    const x = 50 + RX * Math.cos(a);
+    const y = 50 - RY * Math.sin(a);
+
+    const seat = document.createElement('div');
+    seat.className = 'seat' + (p.human ? ' human-seat' : '');
+    seat.id = `seat-${i}`;
+    seat.style.left = x + '%';
+    seat.style.top  = y + '%';
+    seat.style.setProperty('--pc', p.color);
+
+    seat.innerHTML = `
+      <div class="avatar-wrap">
+        <div class="avatar-ring"></div>
+        <div class="avatar-inner">
+          <img class="avatar-img" alt="${p.name}">
+          <span class="avatar-initials">${p.initials}</span>
+        </div>
+        <div class="pack-dot"></div>
+      </div>
+      <div class="seat-name">${p.name}</div>
+      <div class="seat-picks" id="picks-${i}">0 picks</div>
+    `;
+    scene.appendChild(seat);
+  });
+}
+
+function setSeatState(i, state) {
+  // state: 'idle' | 'active' | 'picking' | 'done'
+  const seat = document.getElementById(`seat-${i}`);
+  if (!seat) return;
+  seat.classList.remove('active', 'picking');
+  if (state === 'active')  seat.classList.add('active');
+  if (state === 'picking') seat.classList.add('picking');
+}
+
+function updateSeatPicks(i) {
+  const el = document.getElementById(`picks-${i}`);
+  if (el) el.textContent = pools[i].length + ' picks';
+}
+
+function setSeatHasPack(i, has) {
+  const seat = document.getElementById(`seat-${i}`);
+  if (seat) seat.classList.toggle('has-pack', has);
+}
+
+// ═══════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════
+function startTimer() {
+  timerRemaining = TIMER_TOTAL;
+  updateTimerUI();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerRemaining--;
+    updateTimerUI();
+    if (timerRemaining <= 0) {
+      clearInterval(timerInterval);
+      autoPickFirst();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function updateTimerUI() {
+  const pct = timerRemaining / TIMER_TOTAL;
+  const offset = CIRC * (1 - pct);
+  const fg = document.getElementById('timer-fg');
+  fg.style.strokeDashoffset = offset;
+  fg.style.stroke = timerRemaining <= 10 ? '#ff3300' : timerRemaining <= 20 ? '#ff8800' : '#8800ff';
+  document.getElementById('timer-text').textContent = timerRemaining;
+}
+
+function autoPickFirst() {
+  const grid = document.getElementById('card-grid');
+  const first = grid.querySelector('.draft-card');
+  if (first) first.click();
+}
+
+// ═══════════════════════════════════════════
+// CARD FETCHING
+// ═══════════════════════════════════════════
+function cardImage(c) {
+  return c.image_uris?.normal ?? c.card_faces?.[0]?.image_uris?.normal ?? null;
+}
+
+async function fetchCards() {
+  try {
+    const r = await fetch('https://api.scryfall.com/cards/search?q=set:neo+has:image&order=random&unique=cards');
+    const d = await r.json();
+    cardPool = d.data.filter(c => cardImage(c));
+  } catch {
+    // Minimal fallback — nameless placeholders
+    cardPool = Array.from({length: 175}, (_, i) => ({
+      name: `Arcane ${i+1}`, image_uris: { normal: null }
+    }));
+  }
+}
+
+function makePack(n = 15) {
+  const shuffled = [...cardPool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, n);
+}
+
+// ═══════════════════════════════════════════
+// PACK / ROUND MANAGEMENT
+// ═══════════════════════════════════════════
+function openNewPacks() {
+  for (let i = 0; i < 8; i++) {
+    currentPacks[i] = makePack(15);
+    setSeatHasPack(i, true);
+  }
+  packDir = (packNum === 2) ? -1 : 1;
+  const dirLabel = packDir === 1 ? '↻ Passing left' : '↺ Passing right';
+  document.getElementById('direction-badge').textContent = dirLabel;
+  document.getElementById('pack-num').textContent = packNum;
+  document.getElementById('pick-num').textContent = pickNum;
+}
+
+function rotatePacks() {
+  const next = Array(8);
+  for (let i = 0; i < 8; i++) {
+    // packDir=1 (left): player i receives from player (i-1+8)%8
+    // packDir=-1 (right): player i receives from player (i+1)%8
+    const from = (i - packDir + 8) % 8;
+    next[i] = currentPacks[from];
+  }
+  currentPacks = next;
+}
+
+// ═══════════════════════════════════════════
+// CARD GRID (human's pack)
+// ═══════════════════════════════════════════
+function renderPackGrid(cards, animate_in = true) {
+  const grid = document.getElementById('card-grid');
+  grid.innerHTML = '';
+  document.getElementById('cards-label') && null; // no longer in topbar
+
+  cards.forEach((card, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'draft-card';
+    if (animate_in) { wrap.style.opacity = '0'; wrap.style.transform = 'scale(.7)'; }
+
+    const inner = document.createElement('div');
+    inner.className = 'draft-card-inner';
+
+    const img_src = cardImage(card);
+    if (img_src) {
+      const img = document.createElement('img');
+      img.src = img_src; img.alt = card.name;
+      inner.appendChild(img);
+    } else {
+      const fb = document.createElement('div');
+      fb.className = 'card-fallback';
+      fb.innerHTML = `<div class="cf-symbol">✦</div><div class="cf-name">${card.name}</div>`;
+      inner.appendChild(fb);
+    }
+
+    const glow = document.createElement('div');
+    glow.className = 'card-glow';
+    inner.appendChild(glow);
+
+    const tip = document.createElement('div');
+    tip.className = 'card-name-tip';
+    tip.textContent = card.name;
+    wrap.appendChild(inner);
+    wrap.appendChild(tip);
+
+    wrap.addEventListener('click', () => {
+      if (picking) return;
+      onHumanPick(card, wrap);
+    });
+
+    grid.appendChild(wrap);
+
+    if (animate_in) {
+      animate(wrap, {
+        opacity: [0, 1],
+        scale: [.7, 1],
+        delay: i * 35,
+        duration: 320,
+        ease: 'outBack(1.4)',
+      });
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// HUMAN PICK
+// ═══════════════════════════════════════════
+function onHumanPick(card, el) {
+  picking = true;
+  stopTimer();
+  setSeatState(0, 'idle');
+
+  // Remove from pack state
+  currentPacks[0] = currentPacks[0].filter(c => c !== card);
+
+  // Disable all cards
+  document.querySelectorAll('.draft-card').forEach(c => c.style.pointerEvents = 'none');
+
+  // Animate the chosen card
+  animate(el, {
+    scale: [1, 1.15, 0],
+    opacity: [1, 1, 0],
+    duration: 380,
+    ease: 'outQuad',
+    onComplete: () => {
+      el.remove();
+      addToPool(0, card);
+      showWaiting(true);
+      runAIPicks();
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// AI SIMULATION
+// ═══════════════════════════════════════════
+async function runAIPicks() {
+  // Each AI player picks from their pack
+  for (let i = 1; i < 8; i++) {
+    await delay(AI_DELAYS[i - 1]);
+    setSeatState(i, 'picking');
+    await delay(320);
+
+    if (currentPacks[i].length > 0) {
+      const idx  = Math.floor(Math.random() * currentPacks[i].length);
+      const card = currentPacks[i].splice(idx, 1)[0];
+      addToPool(i, card);
+    }
+    setSeatState(i, 'idle');
+  }
+
+  // All players picked — rotate packs
+  await delay(400);
+  rotatePacks();
+  advanceRound();
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// ═══════════════════════════════════════════
+// ROUND ADVANCE
+// ═══════════════════════════════════════════
+function advanceRound() {
+  pickNum++;
+
+  if (pickNum > 15) {
+    // Pack done
+    packNum++;
+    pickNum = 1;
+
+    if (packNum > 3) {
+      showComplete();
+      return;
+    }
+
+    openNewPacks();
+    // Brief pause then deal new pack to human
+    setTimeout(() => {
+      showWaiting(false);
+      document.getElementById('pick-num').textContent = pickNum;
+      renderPackGrid(currentPacks[0], true);
+      setSeatState(0, 'active');
+      picking = false;
+      startTimer();
+    }, 700);
+  } else {
+    document.getElementById('pick-num').textContent = pickNum;
+    showWaiting(false);
+    renderPackGrid(currentPacks[0], true);
+    setSeatState(0, 'active');
+    picking = false;
+    startTimer();
+  }
+}
+
+// ═══════════════════════════════════════════
+// POOL
+// ═══════════════════════════════════════════
+function addToPool(playerIdx, card) {
+  pools[playerIdx].push(card);
+  updateSeatPicks(playerIdx);
+
+  if (playerIdx === 0) {
+    const strip = document.getElementById('pool-cards');
+    const pc = document.createElement('div');
+    pc.className = 'pool-card';
+
+    const img_src = cardImage(card);
+    if (img_src) {
+      const img = document.createElement('img');
+      img.src = img_src; img.alt = card.name;
+      pc.appendChild(img);
+    } else {
+      pc.style.background = '#0a0025';
+      pc.style.display = 'flex';
+      pc.style.alignItems = 'center';
+      pc.style.justifyContent = 'center';
+      pc.innerHTML = '<span style="font-size:7px;opacity:.3;color:#fff">✦</span>';
+    }
+
+    pc.style.opacity = '0';
+    strip.appendChild(pc);
+    animate(pc, { opacity: [0, 1], scale: [.6, 1], duration: 280, ease: 'outBack' });
+    strip.scrollLeft = strip.scrollWidth;
+
+    document.getElementById('pool-count').textContent = pools[0].length;
+  }
+}
+
+// ═══════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════
+function showWaiting(show) {
+  const ov = document.getElementById('waiting-overlay');
+  ov.classList.toggle('show', show);
+}
+
+function showComplete() {
+  stopTimer();
+  const overlay = document.getElementById('complete-overlay');
+  const pool    = document.getElementById('complete-pool');
+  document.getElementById('final-count').textContent = pools[0].length;
+
+  pools[0].forEach(card => {
+    const cc = document.createElement('div');
+    cc.className = 'complete-card';
+    const img_src = cardImage(card);
+    if (img_src) {
+      const img = document.createElement('img');
+      img.src = img_src; img.alt = card.name;
+      cc.appendChild(img);
+    } else {
+      cc.style.background = '#0a0025';
+    }
+    pool.appendChild(cc);
+  });
+
+  overlay.classList.add('show');
+}
+
+function restartDraft() {
+  // Reset state
+  packNum = 1; pickNum = 1; packDir = 1; picking = false;
+  pools = Array.from({length: 8}, () => []);
+  currentPacks = Array.from({length: 8}, () => []);
+  document.getElementById('pool-cards').innerHTML = '';
+  document.getElementById('pool-count').textContent = '0';
+  document.getElementById('complete-pool').innerHTML = '';
+  document.getElementById('complete-overlay').classList.remove('show');
+  for (let i = 0; i < 8; i++) { setSeatState(i, 'idle'); updateSeatPicks(i); }
+  showWaiting(false);
+  startDraft();
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function startDraft() {
+  openNewPacks();
+  renderPackGrid(currentPacks[0], true);
+  setSeatState(0, 'active');
+  startTimer();
+}
+
+async function init() {
+  buildSeats();
+  await fetchCards();
+  document.getElementById('loading-screen').style.display = 'none';
+  startDraft();
+}
+
+init();
+</script>
+</body>
+</html>

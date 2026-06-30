@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wizard's Table · anime.js demos</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0614; overflow: hidden; font-family: 'Helvetica Neue', Arial, sans-serif; }
+#gl { display: block; width: 100vw; height: 100vh; }
+
+#ui {
+  position: fixed; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column;
+}
+
+.back {
+  pointer-events: all;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 24px 28px;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(200,140,60,.55); text-decoration: none;
+  transition: color .2s; align-self: flex-start;
+}
+.back:hover { color: rgba(220,170,80,.9); }
+
+.title-block {
+  position: absolute; bottom: 36px; left: 36px;
+}
+.eyebrow {
+  font-size: 9px; letter-spacing: 4px; text-transform: uppercase;
+  color: rgba(200,130,40,.5); margin-bottom: 8px;
+}
+.title {
+  font-family: 'Palatino Linotype', Palatino, serif;
+  font-size: clamp(22px, 3.5vw, 42px);
+  font-style: italic; font-weight: 900;
+  background: linear-gradient(135deg, #fff 0%, #ffcc66 35%, #ff8830 70%, #cc4400 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  filter: drop-shadow(0 0 30px rgba(220,100,20,.5));
+  line-height: 1.1; margin-bottom: 6px;
+}
+.subtitle {
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  color: rgba(200,140,50,.4);
+}
+
+#loading {
+  position: absolute; bottom: 36px; right: 36px;
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  color: rgba(200,140,50,.5);
+  transition: opacity .6s;
+}
+#loading.done { opacity: 0; }
+
+/* ── SETTINGS PANEL ── */
+#settings-toggle {
+  pointer-events: all;
+  position: absolute; top: 24px; right: 28px;
+  background: rgba(18,10,30,.75); backdrop-filter: blur(10px);
+  border: 1px solid rgba(200,130,40,.22);
+  color: rgba(220,150,50,.85); font-size: 11px; letter-spacing: 2px;
+  text-transform: uppercase; padding: 7px 14px; border-radius: 20px;
+  cursor: pointer; transition: border-color .2s, color .2s;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+#settings-toggle:hover { border-color: rgba(220,160,60,.55); color: rgba(240,180,70,1); }
+
+#settings-panel {
+  pointer-events: all;
+  position: absolute; top: 64px; right: 28px;
+  width: 220px;
+  background: rgba(12,7,22,.82); backdrop-filter: blur(16px);
+  border: 1px solid rgba(200,130,40,.18);
+  border-radius: 14px; padding: 18px 18px 14px;
+  display: none; flex-direction: column; gap: 14px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.55);
+}
+#settings-panel.open { display: flex; }
+
+.s-row { display: flex; flex-direction: column; gap: 5px; }
+.s-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.s-label {
+  font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: rgba(200,140,50,.65); font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+.s-val {
+  font-size: 10px; color: rgba(220,170,70,.8); font-variant-numeric: tabular-nums;
+  font-family: 'Helvetica Neue', Arial, sans-serif; min-width: 32px; text-align: right;
+}
+
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 3px;
+  background: rgba(200,120,30,.18); border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; background: rgba(220,145,40,.95);
+  border: 2px solid rgba(255,185,65,.55); cursor: pointer;
+  box-shadow: 0 0 8px rgba(210,110,20,.55);
+}
+input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: rgba(220,145,40,.95); border: 2px solid rgba(255,185,65,.55);
+  cursor: pointer; box-shadow: 0 0 8px rgba(210,110,20,.55);
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui">
+  <a class="back" href="../">← demos</a>
+  <div class="title-block">
+    <p class="eyebrow">Three.js · WebGL · Scryfall API</p>
+    <h1 class="title">Wizard's Table</h1>
+    <p class="subtitle">Magic castle · cinematic fly-around</p>
+  </div>
+  <div id="loading">Loading cards…</div>
+  <button id="settings-toggle">⚙ Settings</button>
+  <div id="settings-panel">
+    <div class="s-row">
+      <div class="s-head"><span class="s-label">Brightness</span><span class="s-val" id="v-brightness">2.5</span></div>
+      <input type="range" id="s-brightness" min="0.3" max="5" step="0.1" value="2.5">
+    </div>
+    <div class="s-row">
+      <div class="s-head"><span class="s-label">Candle Glow</span><span class="s-val" id="v-candle">1.0</span></div>
+      <input type="range" id="s-candle" min="0.1" max="3" step="0.05" value="1">
+    </div>
+    <div class="s-row">
+      <div class="s-head"><span class="s-label">Fog Density</span><span class="s-val" id="v-fog">0.028</span></div>
+      <input type="range" id="s-fog" min="0" max="0.1" step="0.002" value="0.028">
+    </div>
+    <div class="s-row">
+      <div class="s-head"><span class="s-label">Camera Speed</span><span class="s-val" id="v-speed">1.0</span></div>
+      <input type="range" id="s-speed" min="0.1" max="4" step="0.1" value="1">
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ══ CONSTANTS ══ */
+const TABLE_TOP   = 1.5;
+const TABLE_R     = 2.2;
+const WIZARD_R    = 3.4;
+const FIELD_Y     = TABLE_TOP + 0.04;
+const CARD_W      = 0.63;
+const CARD_H      = 0.88;
+const CARD_D      = 0.010;
+const PI          = Math.PI;
+
+/* ══ RENDERER ══ */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 2.5;
+
+/* ══ SCENE ══ */
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x08050f, 0.032);
+scene.background = new THREE.Color(0x08050f);
+
+/* ══ CAMERA ══ */
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 120);
+camera.position.set(8, 5, 2);
+
+/* ══ RESIZE ══ */
+function resize() {
+  const W = innerWidth, H = innerHeight;
+  renderer.setSize(W, H);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* ══ LIGHTING ══ */
+scene.add(new THREE.AmbientLight(0x1e1040, 3.5));
+scene.add(new THREE.HemisphereLight(0x2a1050, 0x2a1205, 1.2));
+
+// Candle positions [x, z]
+const CANDLE_POS = [[-0.75, 0.35], [0.75, -0.35], [0.05, 0.92]];
+const CANDLE_BASE = 5.0;
+const candleLights = CANDLE_POS.map(([x, z]) => {
+  const l = new THREE.PointLight(0xff9944, CANDLE_BASE, 9);
+  l.position.set(x, TABLE_TOP + 0.38, z);
+  scene.add(l);
+  return l;
+});
+
+// Torch lights on walls
+const torchData = [
+  { x: 0,    z: -11.5, c: 0xff6010 },
+  { x: 0,    z:  11.5, c: 0xff6010 },
+  { x:-11.5, z:  0,    c: 0xff7020 },
+  { x: 11.5, z:  0,    c: 0xff7020 },
+];
+const TORCH_BASE = 7.0;
+const torchLights = torchData.map(d => {
+  const l = new THREE.PointLight(d.c, TORCH_BASE, 22);
+  l.position.set(d.x, 4.8, d.z);
+  scene.add(l);
+  return l;
+});
+
+// Magic glow at table center
+const magicLight = new THREE.PointLight(0x6633ff, 1.8, 10);
+magicLight.position.set(0, TABLE_TOP + 0.6, 0);
+scene.add(magicLight);
+
+/* ══ MATERIALS ══ */
+const stoneMat  = new THREE.MeshStandardMaterial({ color: 0x16131e, roughness: 1.0, metalness: 0 });
+const floorMat  = new THREE.MeshStandardMaterial({ color: 0x121019, roughness: 0.95 });
+const tableMat  = new THREE.MeshStandardMaterial({ color: 0x1c0c04, roughness: 0.42, metalness: 0.04 });
+const trimMat   = new THREE.MeshStandardMaterial({ color: 0x3a1a08, roughness: 0.38, metalness: 0.18 });
+const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1a1628, roughness: 0.95 });
+const edgeMat   = new THREE.MeshStandardMaterial({ color: 0x1a0a2e, roughness: 0.6 });
+const flameMat  = new THREE.MeshStandardMaterial({ color: 0xff9900, emissive: 0xff6600, emissiveIntensity: 3.5 });
+const torchFlameMat = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff3300, emissiveIntensity: 4.0 });
+
+/* ══ ROOM ══ */
+// Main box (BackSide = interior walls)
+const room = new THREE.Mesh(
+  new THREE.BoxGeometry(28, 15, 28),
+  new THREE.MeshStandardMaterial({ color: 0x14111e, side: THREE.BackSide, roughness: 1.0 })
+);
+room.position.y = 6;
+scene.add(room);
+
+// Floor
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), floorMat);
+floor.rotation.x = -PI / 2;
+scene.add(floor);
+
+// Ceiling beam effect - a few dark box beams
+const beamMat = new THREE.MeshStandardMaterial({ color: 0x0e0b16, roughness: 1.0 });
+[-6, 0, 6].forEach(z => {
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(28, 0.35, 0.4), beamMat);
+  beam.position.set(0, 13.2, z);
+  scene.add(beam);
+});
+
+// 8 pillars (octagonal arrangement)
+const pillarGeo = new THREE.CylinderGeometry(0.38, 0.45, 15, 8);
+[
+  [-9, -9], [0, -11], [9, -9],
+  [-9,  9], [0,  11], [9,  9],
+  [-11, 0], [11,  0],
+].forEach(([x, z]) => {
+  const p = new THREE.Mesh(pillarGeo, pillarMat);
+  p.position.set(x, 7.5, z);
+  scene.add(p);
+});
+
+// Arch stones on pillar tops
+const archMat = new THREE.MeshStandardMaterial({ color: 0x1e1a2c, roughness: 0.92 });
+[[-9,-9],[0,-11],[9,-9],[-9,9],[0,11],[9,9],[-11,0],[11,0]].forEach(([x,z]) => {
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 8), archMat);
+  cap.position.set(x, 15.25, z);
+  scene.add(cap);
+});
+
+/* ══ TABLE ══ */
+const tableGroup = new THREE.Group();
+scene.add(tableGroup);
+
+// Round tabletop (12-sided)
+const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.14, 12), tableMat);
+tableTop.position.y = TABLE_TOP;
+tableGroup.add(tableTop);
+
+// Gold trim ring
+const trimRing = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R + 0.03, TABLE_R + 0.03, 0.025, 12), trimMat);
+trimRing.position.y = TABLE_TOP + 0.07;
+tableGroup.add(trimRing);
+
+// 4 legs
+for (let i = 0; i < 4; i++) {
+  const a = (i / 4) * PI * 2 + PI / 4;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, TABLE_TOP - 0.07, 6), tableMat);
+  leg.position.set(Math.cos(a) * 1.7, (TABLE_TOP - 0.07) / 2, Math.sin(a) * 1.7);
+  tableGroup.add(leg);
+}
+
+// Base ring
+const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.065, 6, 12), tableMat);
+baseRing.rotation.x = PI / 2;
+baseRing.position.y = 0.065;
+tableGroup.add(baseRing);
+
+/* ══ CANDLES ══ */
+function makeCandle(x, z) {
+  const g = new THREE.Group();
+  const y0 = TABLE_TOP + 0.07; // on table surface
+  // Body
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.038, 0.04, 0.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf0e8d0, roughness: 0.8 })
+  );
+  body.position.set(0, y0 + 0.1, 0);
+  g.add(body);
+  // Flame
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.07, 6), flameMat);
+  flame.position.set(0, y0 + 0.245, 0);
+  g.add(flame);
+  g.position.set(x, 0, z);
+  return { group: g, flame };
+}
+
+const candleFlames = [];
+CANDLE_POS.forEach(([x, z]) => {
+  const { group, flame } = makeCandle(x, z);
+  scene.add(group);
+  candleFlames.push(flame);
+});
+
+/* ══ WALL TORCHES ══ */
+function makeTorchFlame(x, y, z) {
+  const g = new THREE.Group();
+  // Bracket
+  const bracket = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.28, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0x2a1a08, roughness: 0.9 })
+  );
+  g.add(bracket);
+  // Bowl
+  const bowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1, 0.06, 0.09, 8),
+    new THREE.MeshStandardMaterial({ color: 0x221800, roughness: 0.8 })
+  );
+  bowl.position.set(0, 0.17, 0.05);
+  g.add(bowl);
+  // Flame cone
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 6), torchFlameMat);
+  flame.position.set(0, 0.37, 0.05);
+  g.add(flame);
+  g.position.set(x, y, z);
+  return { group: g, flame };
+}
+
+const torchFlames = [];
+torchData.forEach(d => {
+  const { group, flame } = makeTorchFlame(d.x, 4.8, d.z);
+  scene.add(group);
+  torchFlames.push(flame);
+});
+
+/* ══ CARD BACK TEXTURE ══ */
+function makeBackTex() {
+  const c = document.createElement('canvas');
+  c.width = 420; c.height = 588;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, 420, 588);
+  bg.addColorStop(0, '#18082e'); bg.addColorStop(.5, '#0c0418'); bg.addColorStop(1, '#140826');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 420, 588);
+  ctx.strokeStyle = '#7a5a00'; ctx.lineWidth = 22;
+  ctx.beginPath(); ctx.roundRect(11, 11, 398, 566, 18); ctx.stroke();
+  ctx.strokeStyle = '#c49020'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(16, 16, 388, 556, 15); ctx.stroke();
+  ctx.strokeStyle = '#4a3800'; ctx.lineWidth = 16;
+  ctx.beginPath(); ctx.ellipse(210, 294, 145, 200, 0, 0, PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#7a5800'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(210, 294, 155, 210, 0, 0, PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(140,100,20,.35)';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * PI * 2;
+    ctx.beginPath(); ctx.arc(210 + Math.cos(a) * 160, 294 + Math.sin(a) * 216, 5, 0, PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(160,120,20,.22)';
+  ctx.font = 'bold 110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('✦', 210, 294);
+  const gl2 = ctx.createRadialGradient(210, 294, 0, 210, 294, 130);
+  gl2.addColorStop(0, 'rgba(80,40,120,.15)'); gl2.addColorStop(1, 'transparent');
+  ctx.fillStyle = gl2; ctx.fillRect(0, 0, 420, 588);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const backTex = makeBackTex();
+const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.3, metalness: 0.05 });
+
+/* ══ CARD HELPER ══ */
+function makeCardMesh(frontMat) {
+  const geo = new THREE.BoxGeometry(CARD_W, CARD_H, CARD_D);
+  return new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+}
+
+/* ══ WIZARDS ══ */
+const WIZARD_DEFS = [
+  { robe: 0x0c1a40, hat: 0x081228, eyes: 0x55aaff, glow: 0x2244aa, x:  0,      z:  WIZARD_R, ry: 0,       name: 'Jace'    },
+  { robe: 0x3e0c0c, hat: 0x280808, eyes: 0xff6644, glow: 0xaa2200, x:  WIZARD_R, z:  0,      ry: -PI/2,   name: 'Chandra' },
+  { robe: 0x0c2e16, hat: 0x081e0c, eyes: 0x44cc66, glow: 0x116622, x:  0,      z: -WIZARD_R, ry: PI,      name: 'Nissa'   },
+  { robe: 0x2a2418, hat: 0x1c1810, eyes: 0xffe8aa, glow: 0x665500, x: -WIZARD_R, z:  0,      ry: PI/2,    name: 'Gideon'  },
+];
+
+const wizardGroups = [];
+const wizardRimMats = []; // { mat, offset } — updated each frame
+
+const WIZARD_PALETTE = [
+  { robe: 0x0b1c52, accent: 0x2255cc, rim: new THREE.Color(0x3377ff) }, // Jace   — deep blue
+  { robe: 0x520b0b, accent: 0xcc3300, rim: new THREE.Color(0xff4422) }, // Chandra — crimson
+  { robe: 0x0b3d12, accent: 0x229933, rim: new THREE.Color(0x44ff77) }, // Nissa  — forest green
+  { robe: 0x1e1e2a, accent: 0x445599, rim: new THREE.Color(0xaabbff) }, // Gideon — steel blue
+];
+
+async function loadMageModels() {
+  const BASE = './models/tiny-mage/';
+  const mtls = await new Promise((res, rej) =>
+    new MTLLoader().setPath(BASE).load('materials.mtl', res, undefined, rej));
+  mtls.preload();
+  const template = await new Promise((res, rej) =>
+    new OBJLoader().setMaterials(mtls).setPath(BASE).load('model.obj', res, undefined, rej));
+
+  // Model Y: -0.159 to 0.227 — lift so minY lands on floor (y=0)
+  const MAGE_SCALE = 6.5;
+  const MAGE_Y     = 0.159 * MAGE_SCALE;
+
+  const rimVert = `
+    void main() {
+      vec3 pos = position + normal * 0.014;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }`;
+  const rimFrag = `
+    uniform vec3 rimColor;
+    uniform float time;
+    void main() {
+      float pulse = 0.65 + 0.35 * sin(time * 1.3);
+      gl_FragColor = vec4(rimColor * pulse, 1.0);
+    }`;
+
+  WIZARD_DEFS.forEach((def, wi) => {
+    const pal = WIZARD_PALETTE[wi];
+    const mage = template.clone(true);
+
+    // Collect meshes first — adding children inside traverse causes infinite recursion
+    // because Three.js captures this.children *after* calling the callback.
+    const meshes = [];
+    mage.traverse(child => { if (child.isMesh) meshes.push(child); });
+
+    meshes.forEach(child => {
+      const srcs = Array.isArray(child.material) ? child.material : [child.material];
+
+      child.material = srcs.map(m => {
+        const n = m.name;
+        const isGold   = n === 'mat12';
+        const isAccent = n === 'mat10';
+        const isRobe   = n === 'mat2';
+        return new THREE.MeshStandardMaterial({
+          color:             isRobe   ? new THREE.Color(pal.robe)
+                           : isAccent ? new THREE.Color(pal.accent)
+                           : (m.color ? m.color.clone() : new THREE.Color(1, 1, 1)),
+          emissive:          isAccent ? new THREE.Color(pal.accent) : new THREE.Color(0),
+          emissiveIntensity: isAccent ? 0.3 : 0,
+          roughness:         isGold   ? 0.25 : 0.65,
+          metalness:         isGold   ? 0.55 : 0.04,
+        });
+      });
+      if (child.material.length === 1) child.material = child.material[0];
+
+      // Rim glow — merge seam vertices and recompute smooth normals so the
+      // BackSide expansion doesn't gap at hard edges
+      const rimGeo = mergeVertices(child.geometry.clone());
+      rimGeo.computeVertexNormals();
+      const rimMat = new THREE.ShaderMaterial({
+        uniforms: { rimColor: { value: pal.rim }, time: { value: 0 } },
+        vertexShader:   rimVert,
+        fragmentShader: rimFrag,
+        side: THREE.BackSide,
+      });
+      child.add(new THREE.Mesh(rimGeo, rimMat));
+      wizardRimMats.push({ mat: rimMat, offset: wi * 0.9 });
+    });
+
+    // Wizard glow light
+    const wGlow = new THREE.PointLight(pal.rim.getHex(), 0.7, 4.0);
+    wGlow.position.set(0, 1.5 * MAGE_SCALE * 0.154, 0); // roughly torso height
+    mage.add(wGlow);
+
+    mage.scale.setScalar(MAGE_SCALE);
+    mage.position.set(def.x, MAGE_Y, def.z);
+    mage.rotation.y = def.ry;
+    scene.add(mage);
+    wizardGroups.push(mage);
+  });
+}
+
+/* ══ HAND FANS — created after textures load (see loadCards) ══ */
+
+/* ══ BATTLEFIELD CARDS (center, face-up) ══ */
+const FIELD_SLOTS = [
+  { x: -0.70, z: -0.52, ry:  0.10 },
+  { x:  0.70, z: -0.52, ry: -0.07 },
+  { x: -0.70, z:  0.52, ry:  0.18 },
+  { x:  0.70, z:  0.52, ry: -0.13 },
+  { x:  0.00, z: -0.92, ry:  0.06 },
+  { x:  0.00, z:  0.92, ry: -0.09 },
+];
+
+const fieldCards = FIELD_SLOTS.map(slot => {
+  const card = makeCardMesh(backMat); // will be replaced when textures load
+  card.position.set(slot.x, FIELD_Y, slot.z);
+  card.rotation.x  = -PI / 2;
+  card.rotation.z  = slot.ry;
+  card.userData.initY  = FIELD_Y;
+  card.userData.initRY = slot.ry;
+  card.userData.phase  = Math.random() * PI * 2;
+  scene.add(card);
+  return card;
+});
+
+// Small center stack of face-down cards
+for (let i = 0; i < 8; i++) {
+  const card = makeCardMesh(backMat);
+  card.position.set((Math.random() - 0.5) * 0.04, FIELD_Y + i * 0.012, (Math.random() - 0.5) * 0.04);
+  card.rotation.x = -PI / 2;
+  card.rotation.z = (Math.random() - 0.5) * 0.08;
+  scene.add(card);
+}
+
+/* ══ PARTICLES ══ */
+const NPART = 220;
+const pPos   = new Float32Array(NPART * 3);
+const pColor = new Float32Array(NPART * 3);
+
+const partData = Array.from({ length: NPART }, (_, i) => {
+  const isMagic = i < 90;
+  const r   = isMagic ? 1.2 + Math.random() * 3.5 : Math.random() * 11;
+  const ang = Math.random() * PI * 2;
+  const obj = {
+    bx: Math.cos(ang) * r,
+    bz: Math.sin(ang) * r,
+    y: isMagic ? TABLE_TOP + Math.random() * 4 : Math.random() * 10,
+    phase: Math.random() * PI * 2,
+    speed: (0.15 + Math.random() * 0.3) * (isMagic ? 1 : 0.5),
+    wobble: Math.random() * 0.3,
+    orbit: isMagic ? (Math.random() > 0.5 ? 0.18 : -0.18) * (0.5 + Math.random() * 0.5) : 0,
+    isMagic,
+  };
+  // initial position
+  pPos[i*3]   = obj.bx;
+  pPos[i*3+1] = obj.y;
+  pPos[i*3+2] = obj.bz;
+  if (isMagic) {
+    pColor[i*3]   = 0.3 + Math.random() * 0.3;
+    pColor[i*3+1] = 0.2;
+    pColor[i*3+2] = 0.8 + Math.random() * 0.2;
+  } else {
+    pColor[i*3]   = 0.85 + Math.random() * 0.15;
+    pColor[i*3+1] = 0.55 + Math.random() * 0.2;
+    pColor[i*3+2] = 0.15 + Math.random() * 0.15;
+  }
+  return obj;
+});
+
+const partGeo = new THREE.BufferGeometry();
+partGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+partGeo.setAttribute('color',    new THREE.BufferAttribute(pColor, 3));
+
+const partMat = new THREE.PointsMaterial({
+  size: 0.055,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.7,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true,
+});
+
+const particles = new THREE.Points(partGeo, partMat);
+scene.add(particles);
+
+/* ══ CAMERA PATH ══ */
+const camPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3( 9.0,  5.2,  1.5),
+  new THREE.Vector3( 5.5,  2.8,  8.0),
+  new THREE.Vector3( 0.0,  7.5,  7.0),
+  new THREE.Vector3(-4.5,  2.5,  7.5),
+  new THREE.Vector3(-9.0,  5.8,  0.0),
+  new THREE.Vector3(-5.5,  2.2, -7.5),
+  new THREE.Vector3( 0.0,  8.8, -6.0),
+  new THREE.Vector3( 5.0,  3.5, -7.0),
+], true, 'catmullrom', 0.5);
+
+/* ══ SCRYFALL CARD LOADING ══ */
+// All unique cards to fetch. Indices 0-5 = battlefield, 6-17 = wizard hands.
+const ALL_CARDS = [
+  /* 0  */ 'nicol bolas, dragon-god',
+  /* 1  */ 'jace, the mind sculptor',
+  /* 2  */ 'lightning bolt',
+  /* 3  */ 'tarmogoyf',
+  /* 4  */ 'wrath of god',
+  /* 5  */ 'ancestral recall',
+  /* 6  */ 'island',
+  /* 7  */ 'counterspell',
+  /* 8  */ 'brainstorm',
+  /* 9  */ 'mountain',
+  /* 10 */ 'fireball',
+  /* 11 */ 'goblin guide',
+  /* 12 */ 'forest',
+  /* 13 */ 'llanowar elves',
+  /* 14 */ 'giant growth',
+  /* 15 */ 'plains',
+  /* 16 */ 'swords to plowshares',
+  /* 17 */ 'serra angel',
+];
+
+// Per-wizard hand: 7 card indices into ALL_CARDS
+const WIZARD_HAND_INDICES = [
+  [6, 7, 8, 6, 7, 1, 8],     // Jace   – islands, counterspells, brainstorm, Jace TMS
+  [9, 2, 10, 11, 9, 2, 10],  // Chandra – mountains, lightning bolts, fireball, goblin guide
+  [12, 13, 14, 3, 12, 14, 13],// Nissa  – forests, llanowar, giant growth, tarmogoyf
+  [15, 16, 17, 4, 15, 16, 17],// Gideon – plains, swords, serra angel, wrath of god
+];
+
+/* ══ HAND FAN BUILDER ══
+   Cards tilt so face points mostly UP + slightly toward center,
+   readable from almost every camera angle in the orbit.           */
+function createHandFan(wizardDef, textures) {
+  const N       = textures.length;
+  const DIST    = 2.92;           // radius from scene center (just outside table edge)
+  const FAN_Y   = TABLE_TOP + 0.38; // hover above table surface
+  const SPREAD  = 0.40;           // spacing between card centres
+  const TILT    = -2.2;           // rotation.x: face points up-and-toward-center in local frame
+  const YAW_STEP = 0.055;         // subtle fan rotation per card
+
+  const group = new THREE.Group();
+
+  textures.forEach((tex, i) => {
+    const fi = i - (N - 1) / 2;  // -3 … +3
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: tex, roughness: 0.20, metalness: 0.08,
+    });
+    // Slightly larger than battlefield cards so they read clearly
+    const cardGeo = new THREE.BoxGeometry(0.76, 1.06, CARD_D);
+    const card = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+    card.position.set(fi * SPREAD, 0, Math.abs(fi) * 0.016); // arch at ends
+    card.rotation.set(TILT, fi * YAW_STEP, 0);
+    group.add(card);
+  });
+
+  const scale = DIST / WIZARD_R;
+  group.position.set(wizardDef.x * scale, FAN_Y, wizardDef.z * scale);
+  group.rotation.y = Math.PI + Math.atan2(wizardDef.x, wizardDef.z);
+  return group;
+}
+
+async function loadCards() {
+  const loader = new THREE.TextureLoader();
+
+  const results = await Promise.allSettled(
+    ALL_CARDS.map(async name => {
+      const r = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(name)}`);
+      const d = await r.json();
+      const url = d.image_uris?.large || d.card_faces?.[0]?.image_uris?.large;
+      if (!url) throw new Error('no image for ' + name);
+      const tex = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.rotation  = Math.PI;
+      tex.center.set(0.5, 0.5);
+      return tex;
+    })
+  );
+
+  const textures = results.map(r => r.status === 'fulfilled' ? r.value : null);
+
+  // Battlefield face-up cards (indices 0-5)
+  textures.slice(0, 6).forEach((tex, i) => {
+    if (!tex) return;
+    // BoxGeometry face order: +X,-X,+Y,-Y,+Z(front),-Z(back)
+    fieldCards[i].material[4] = new THREE.MeshStandardMaterial({
+      map: tex, roughness: 0.25, metalness: 0.06,
+    });
+  });
+
+  // Wizard hand fans
+  WIZARD_DEFS.forEach((def, wi) => {
+    const handTexs = WIZARD_HAND_INDICES[wi].map(idx => textures[idx]).filter(Boolean);
+    if (handTexs.length > 0) scene.add(createHandFan(def, handTexs));
+  });
+
+  document.getElementById('loading').classList.add('done');
+}
+
+/* ══ SETTINGS ══ */
+const settings = { exposure: 2.5, candleMult: 1.0, fogDensity: 0.028, camSpeed: 1.0 };
+
+document.getElementById('settings-toggle').addEventListener('click', () => {
+  document.getElementById('settings-panel').classList.toggle('open');
+});
+
+function bindSlider(id, valId, key, fmt) {
+  const el = document.getElementById(id);
+  const disp = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    settings[key] = parseFloat(el.value);
+    disp.textContent = fmt ? fmt(settings[key]) : settings[key];
+  });
+}
+bindSlider('s-brightness', 'v-brightness', 'exposure',   v => v.toFixed(1));
+bindSlider('s-candle',     'v-candle',     'candleMult', v => v.toFixed(2));
+bindSlider('s-fog',        'v-fog',        'fogDensity', v => v.toFixed(3));
+bindSlider('s-speed',      'v-speed',      'camSpeed',   v => v.toFixed(1));
+
+/* ══ ANIMATION ══ */
+const clock = new THREE.Clock();
+const lookTarget = new THREE.Vector3(0, TABLE_TOP + 0.2, 0);
+const _lookSmooth = new THREE.Vector3(0, TABLE_TOP + 0.2, 0);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  /* Apply live settings */
+  renderer.toneMappingExposure = settings.exposure;
+  scene.fog.density = settings.fogDensity;
+
+  /* Camera flyaround */
+  const camT = (t * 0.038 * settings.camSpeed) % 1;
+  camPath.getPoint(camT, camera.position);
+
+  // Look target drifts slowly around the table
+  const lx = Math.sin(t * 0.14) * 0.8;
+  const lz = Math.cos(t * 0.11) * 0.8;
+  const ly = TABLE_TOP + 0.3 + Math.sin(t * 0.18) * 0.6;
+  lookTarget.set(lx, ly, lz);
+  _lookSmooth.lerp(lookTarget, 0.02);
+  camera.lookAt(_lookSmooth);
+
+  /* Candle flicker */
+  candleLights.forEach((l, i) => {
+    l.intensity = (CANDLE_BASE + Math.sin(t * 7.3 + i * 2.1) * 0.9 + Math.sin(t * 13.7 + i) * 0.45) * settings.candleMult;
+  });
+  candleFlames.forEach((f, i) => {
+    f.scale.y = 0.9 + Math.sin(t * 9.1 + i * 1.7) * 0.18;
+    f.scale.x = f.scale.z = 0.85 + Math.sin(t * 11.3 + i * 2.3) * 0.12;
+    f.position.y = TABLE_TOP + 0.24 + Math.sin(t * 7.5 + i) * 0.008;
+  });
+
+  /* Torch flicker */
+  torchLights.forEach((l, i) => {
+    l.intensity = (TORCH_BASE + Math.sin(t * 5.7 + i * 3.1) * 1.2 + Math.sin(t * 17.1 + i) * 0.6) * settings.candleMult;
+  });
+  torchFlames.forEach((f, i) => {
+    f.scale.y = 0.88 + Math.sin(t * 8.3 + i * 2.5) * 0.2;
+    f.scale.x = f.scale.z = 0.85 + Math.sin(t * 12.1 + i * 3.3) * 0.15;
+  });
+
+  /* Magic light pulse */
+  magicLight.intensity = (1.8 + Math.sin(t * 1.6) * 0.5 + Math.sin(t * 3.8) * 0.25) * settings.candleMult;
+
+  /* Battlefield card hover */
+  fieldCards.forEach((card, i) => {
+    card.position.y = card.userData.initY + Math.sin(t * 0.65 + card.userData.phase) * 0.025;
+    card.rotation.z = card.userData.initRY + Math.sin(t * 0.35 + card.userData.phase * 0.7) * 0.025;
+  });
+
+  /* Wizard sway + rim pulse */
+  wizardGroups.forEach((w, i) => {
+    w.rotation.z = Math.sin(t * 0.4 + i * 1.6) * 0.022;
+  });
+  wizardRimMats.forEach(({ mat, offset }) => {
+    mat.uniforms.time.value = t + offset;
+  });
+
+  /* Particles */
+  const pos = partGeo.attributes.position.array;
+  partData.forEach((p, i) => {
+    const angle = p.orbit * t + p.phase;
+    const wobbleX = Math.sin(t * 0.6 + p.phase) * p.wobble;
+    const wobbleZ = Math.cos(t * 0.5 + p.phase * 1.3) * p.wobble;
+    pos[i*3]   = p.bx + Math.cos(angle) * (p.isMagic ? p.wobble * 2 : 0) + wobbleX;
+    pos[i*3+2] = p.bz + Math.sin(angle) * (p.isMagic ? p.wobble * 2 : 0) + wobbleZ;
+    pos[i*3+1] = ((p.y + t * p.speed) % 10) + 0.3;
+  });
+  partGeo.attributes.position.needsUpdate = true;
+
+  renderer.render(scene, camera);
+}
+
+async function loadSpellbook() {
+  const BASE = './models/spellbook/';
+  const materials = await new Promise((res, rej) =>
+    new MTLLoader().setPath(BASE).load('materials.mtl', res, undefined, rej));
+  materials.preload();
+
+  const obj = await new Promise((res, rej) =>
+    new OBJLoader().setMaterials(materials).setPath(BASE).load('model.obj', res, undefined, rej));
+
+  // Upgrade Phong → Standard so it integrates with the PBR scene lighting
+  obj.traverse(child => {
+    if (!child.isMesh) return;
+    const srcs = Array.isArray(child.material) ? child.material : [child.material];
+    const next = srcs.map(m => {
+      const c = m.color ?? new THREE.Color(0x5500aa);
+      const isGold = c.r > 0.8 && c.g > 0.6 && c.b < 0.2;
+      return new THREE.MeshStandardMaterial({
+        color: c,
+        roughness: isGold ? 0.25 : 0.60,
+        metalness: isGold ? 0.55 : 0.05,
+      });
+    });
+    child.material = next.length === 1 ? next[0] : next;
+    child.castShadow = true;
+  });
+
+  // Scale and place on table surface
+  // Model bounds: Y from -0.838 to 0.869, X center at -0.153
+  const SCALE = 0.45;
+  obj.scale.setScalar(SCALE);
+  // Lying flat pages-up: rotation.x = +PI/2 maps local -Z → world +Y
+  // Floor anchor uses maxZ=0.825 (that face is now lowest in world Y)
+  obj.rotation.x = Math.PI / 2;
+  obj.rotation.y = 0.5;
+  obj.position.set(
+    1.2 + 0.153 * SCALE,        // compensate X-centre offset
+    TABLE_TOP + 0.825 * SCALE,  // maxZ=0.825 → bottom flush with table top
+    -1.1
+  );
+  scene.add(obj);
+}
+
+animate();
+loadCards();
+loadSpellbook();
+loadMageModels();
+</script>
+</body>
+</html>

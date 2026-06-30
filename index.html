@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>anime.js · demos</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #030012;
+  min-height: 100vh;
+  font-family: 'Palatino Linotype', Palatino, serif;
+  color: #fff;
+  overflow-x: hidden;
+}
+
+#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+.page {
+  position: relative; z-index: 1;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 80px 32px 100px;
+}
+
+/* ── HEADER ── */
+header { text-align: center; margin-bottom: 80px; }
+
+.eyebrow {
+  font-size: 10px; letter-spacing: 8px; text-transform: uppercase;
+  color: rgba(160,100,255,.3); margin-bottom: 20px;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+h1 {
+  font-size: clamp(42px, 7vw, 78px);
+  font-style: italic; font-weight: 900; line-height: 1.0; margin-bottom: 20px;
+  background: linear-gradient(135deg, #fff 0%, #c080ff 35%, #ff40cc 70%, #ff8040 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  filter: drop-shadow(0 0 60px rgba(160,0,255,.4)) drop-shadow(0 4px 24px rgba(255,0,200,.25));
+}
+
+.subtitle {
+  font-size: 11px; letter-spacing: 4px; color: rgba(255,255,255,.18);
+  text-transform: uppercase; font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ── GRID ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 36px;
+}
+
+/* ── CARD OUTER: perspective container ── */
+.card-outer { perspective: 900px; }
+
+/* ── CARD TILT: the rotating layer ── */
+.card-tilt { position: relative; border-radius: 22px; }
+
+/* ── DEMO CARD ── */
+.demo-card {
+  display: block; position: relative;
+  border-radius: 22px; overflow: hidden; text-decoration: none;
+  background: linear-gradient(160deg,
+    rgba(255,255,255,.07) 0%,
+    rgba(255,255,255,.025) 50%,
+    rgba(255,255,255,.04) 100%);
+  border: 1px solid rgba(255,255,255,.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.08),
+    inset 0 -1px 0 rgba(0,0,0,.4),
+    0 4px 8px rgba(0,0,0,.45),
+    0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(0,0,0,.3);
+  transition: border-color .3s;
+}
+
+/* Holographic foil – rainbow stripes + specular spot */
+.demo-card::before {
+  content: '';
+  position: absolute; inset: 0; border-radius: 22px;
+  background:
+    repeating-linear-gradient(
+      var(--holo-angle, 45deg),
+      rgba(255, 80,200,.055) 0%,  rgba(200,100,255,.055) 7%,
+      rgba( 80,160,255,.055) 14%, rgba(  0,220,200,.055) 21%,
+      rgba( 80,255,100,.055) 28%, rgba(255,220,  0,.055) 35%,
+      rgba(255, 80,200,.055) 42%
+    ),
+    radial-gradient(
+      ellipse 130% 90% at var(--mx, 50%) var(--my, 30%),
+      rgba(255,255,255,.14) 0%, rgba(255,255,255,.04) 35%, transparent 60%
+    );
+  opacity: 0; transition: opacity .35s;
+  pointer-events: none; z-index: 20; mix-blend-mode: screen;
+}
+
+/* Gloss sweep */
+.demo-card::after {
+  content: '';
+  position: absolute; inset: 0; border-radius: 22px;
+  background: linear-gradient(
+    var(--holo-angle, 130deg),
+    transparent 32%,
+    rgba(255,255,255,.06) 47%, rgba(255,255,255,.10) 50%,
+    rgba(255,255,255,.06) 53%, transparent 68%
+  );
+  pointer-events: none; z-index: 21; opacity: 0; transition: opacity .35s;
+}
+
+.card-tilt:hover .demo-card::before,
+.card-tilt:hover .demo-card::after { opacity: 1; }
+
+/* Glow corona beneath each card */
+.card-glow {
+  position: absolute; left: 12%; right: 12%;
+  bottom: -20px; height: 28px; border-radius: 50%;
+  filter: blur(22px); opacity: 0;
+  transition: opacity .4s, transform .4s;
+  pointer-events: none;
+}
+.card-outer:hover .card-glow { opacity: .85; transform: scaleX(1.1); }
+
+/* ── PREVIEW AREA ── */
+.card-preview {
+  height: 220px; position: relative; overflow: hidden;
+  border-radius: 22px 22px 0 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.card-preview canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+
+/* CSS 3D mini-pack overlay (pack card only) */
+.pack-stage {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  perspective: 600px; perspective-origin: 50% 45%;
+}
+
+.mini-pack {
+  width: 78px; height: 128px;
+  transform-style: preserve-3d;
+  animation: packFloat 6s ease-in-out infinite;
+  position: relative;
+}
+
+@keyframes packFloat {
+  0%,100% { transform: rotateY(-10deg) rotateX(4deg) translateY(0); }
+  50%      { transform: rotateY(-3deg)  rotateX(1deg) translateY(-10px); }
+}
+
+.mp-face {
+  position: absolute; backface-visibility: hidden;
+  border-radius: 6px; overflow: hidden;
+}
+.mp-front {
+  width: 78px; height: 128px; transform: translateZ(4px);
+  background: linear-gradient(168deg, #06001c 0%, #0c0032 28%, #060028 62%, #020012 100%);
+  border: 1px solid rgba(200,170,80,.45);
+}
+.mp-back {
+  width: 78px; height: 128px; transform: translateZ(-4px) rotateY(180deg);
+  background: #040018; border: 1px solid rgba(200,170,80,.25);
+}
+.mp-spine {
+  width: 8px; height: 128px; border-radius: 0 2px 2px 0;
+  transform: rotateY(90deg) translateZ(35px);
+  background: linear-gradient(to right, #7a5a08, #c49020, #e8b830, #c49020, #7a5a08);
+  left: 35px; top: 0;
+}
+.mp-header {
+  position: absolute; top: 0; left: 0; right: 0; height: 24px;
+  background: linear-gradient(90deg, #5a3a00, #b88010, #f8cc40, #ffe060, #f8cc40, #b88010, #5a3a00);
+  border-radius: 5px 5px 0 0;
+}
+.mp-art {
+  position: absolute; top: 26px; left: 4px; right: 4px; height: 68px;
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse at 52% 28%, rgba(0,210,255,.25), transparent 55%),
+    radial-gradient(ellipse at 78% 72%, rgba(0,80,255,.3), transparent 50%),
+    linear-gradient(180deg, #030018, #090034, #030018);
+}
+.mp-shine {
+  position: absolute; inset: 0; border-radius: 6px;
+  background: linear-gradient(112deg, transparent 14%, rgba(220,200,255,.22) 50%, transparent 86%);
+  animation: mpShine 4s ease-in-out infinite;
+}
+@keyframes mpShine {
+  0%,100% { transform: translateX(-160%); }
+  60%     { transform: translateX(160%); }
+}
+
+/* ── CARD BODY ── */
+.card-body {
+  padding: 20px 24px 52px;
+  background: rgba(0,0,10,.35);
+  border-top: 1px solid rgba(255,255,255,.055);
+  position: relative;
+}
+
+.card-tag {
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  margin-bottom: 8px; font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.card-title {
+  font-size: 24px; font-weight: 900; font-style: italic;
+  color: #fff; margin-bottom: 8px; line-height: 1.1;
+}
+
+.card-desc {
+  font-size: 12px; line-height: 1.65; color: rgba(255,255,255,.37);
+  font-family: 'Helvetica Neue', Arial, sans-serif; font-style: normal;
+}
+
+.card-arrow {
+  position: absolute; bottom: 20px; right: 22px;
+  width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; transition: transform .2s, background .2s;
+}
+
+/* ══ CARD THEMES ══ */
+
+/* PACK – amber gold */
+.card-pack .demo-card {
+  border-color: rgba(200,150,30,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,210,60,.12), inset 0 -1px 0 rgba(0,0,0,.5),
+    0 4px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(120,70,0,.18), 0 0 0 1px rgba(200,150,30,.05);
+}
+.card-pack .card-tag   { color: rgba(220,170,50,.8); }
+.card-pack .card-title { text-shadow: 0 0 30px rgba(240,190,40,.3); }
+.card-pack .card-arrow { color: rgba(220,170,50,.9); background: rgba(200,140,20,.1); border: 1px solid rgba(200,140,20,.22); }
+.card-pack .card-glow  { background: rgba(210,150,20,.55); }
+.card-pack:hover .demo-card  { border-color: rgba(220,170,50,.4); }
+.card-pack:hover .card-arrow { background: rgba(200,140,20,.2); transform: translateX(4px); }
+
+/* DRAFT – violet */
+.card-draft .demo-card {
+  border-color: rgba(120,60,255,.2);
+  box-shadow:
+    inset 0 1px 0 rgba(160,100,255,.1), inset 0 -1px 0 rgba(0,0,0,.5),
+    0 4px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(80,0,220,.18), 0 0 0 1px rgba(120,60,255,.05);
+}
+.card-draft .card-tag   { color: rgba(160,100,255,.8); }
+.card-draft .card-title { text-shadow: 0 0 30px rgba(140,80,255,.35); }
+.card-draft .card-arrow { color: rgba(160,100,255,.9); background: rgba(120,60,255,.1); border: 1px solid rgba(120,60,255,.22); }
+.card-draft .card-glow  { background: rgba(120,60,255,.5); }
+.card-draft:hover .demo-card  { border-color: rgba(140,80,255,.4); }
+.card-draft:hover .card-arrow { background: rgba(120,60,255,.2); transform: translateX(4px); }
+
+/* WIZARD – ember / firelight */
+.card-wizard .demo-card {
+  border-color: rgba(210,100,20,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,150,50,.1), inset 0 -1px 0 rgba(0,0,0,.5),
+    0 4px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(160,55,0,.18), 0 0 0 1px rgba(210,100,20,.05);
+}
+.card-wizard .card-tag   { color: rgba(220,135,45,.8); }
+.card-wizard .card-title { text-shadow: 0 0 30px rgba(200,95,15,.35); }
+.card-wizard .card-arrow { color: rgba(220,135,45,.9); background: rgba(190,85,10,.1); border: 1px solid rgba(190,85,10,.22); }
+.card-wizard .card-glow  { background: rgba(190,85,10,.5); }
+.card-wizard:hover .demo-card  { border-color: rgba(220,135,45,.4); }
+.card-wizard:hover .card-arrow { background: rgba(190,85,10,.2); transform: translateX(4px); }
+
+/* SHADERS – magenta */
+.card-shaders .demo-card {
+  border-color: rgba(220,0,255,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,80,255,.1), inset 0 -1px 0 rgba(0,0,0,.5),
+    0 4px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(160,0,200,.18), 0 0 0 1px rgba(220,0,255,.05);
+}
+.card-shaders .card-tag   { color: rgba(220,80,255,.8); }
+.card-shaders .card-title { text-shadow: 0 0 30px rgba(200,0,255,.35); }
+.card-shaders .card-arrow { color: rgba(220,80,255,.9); background: rgba(200,0,255,.1); border: 1px solid rgba(200,0,255,.22); }
+.card-shaders .card-glow  { background: rgba(200,0,255,.5); }
+.card-shaders:hover .demo-card  { border-color: rgba(220,80,255,.4); }
+.card-shaders:hover .card-arrow { background: rgba(200,0,255,.2); transform: translateX(4px); }
+
+/* RESULTS – cyan */
+.card-results .demo-card {
+  border-color: rgba(0,200,185,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(0,220,200,.1), inset 0 -1px 0 rgba(0,0,0,.5),
+    0 4px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.5),
+    0 40px 100px rgba(0,120,160,.18), 0 0 0 1px rgba(0,200,185,.05);
+}
+.card-results .card-tag   { color: rgba(0,210,195,.8); }
+.card-results .card-title { text-shadow: 0 0 30px rgba(0,200,190,.35); }
+.card-results .card-arrow { color: rgba(0,210,195,.9); background: rgba(0,200,185,.1); border: 1px solid rgba(0,200,185,.22); }
+.card-results .card-glow  { background: rgba(0,200,185,.5); }
+.card-results:hover .demo-card  { border-color: rgba(0,210,195,.4); }
+.card-results:hover .card-arrow { background: rgba(0,200,185,.2); transform: translateX(4px); }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div class="page">
+  <header>
+    <p class="eyebrow">anime.js</p>
+    <h1>Demo Gallery</h1>
+    <p class="subtitle">Interactive animations &amp; experiments</p>
+  </header>
+
+  <div class="grid">
+
+    <!-- ── Pack Opener ── -->
+    <div class="card-outer card-pack">
+      <div class="card-tilt">
+        <a class="demo-card" href="./demos/pack-opener.html">
+          <div class="card-preview">
+            <canvas id="c-pack"></canvas>
+            <div class="pack-stage">
+              <div class="mini-pack">
+                <div class="mp-face mp-back"></div>
+                <div class="mp-face mp-spine"></div>
+                <div class="mp-face mp-front">
+                  <div class="mp-header"></div>
+                  <div class="mp-art"></div>
+                  <div class="mp-shine"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <p class="card-tag">anime.js · CSS 3D · Canvas</p>
+            <p class="card-title">Pack Opener</p>
+            <p class="card-desc">Open a Magic: The Gathering booster pack. Cards fly out, flip to reveal, and respond to hover with 3D tilt.</p>
+            <span class="card-arrow">→</span>
+          </div>
+        </a>
+        <div class="card-glow"></div>
+      </div>
+    </div>
+
+    <!-- ── Draft Table ── -->
+    <div class="card-outer card-draft">
+      <div class="card-tilt">
+        <a class="demo-card" href="./demos/draft.html">
+          <div class="card-preview">
+            <canvas id="c-draft"></canvas>
+          </div>
+          <div class="card-body">
+            <p class="card-tag">anime.js · CSS 3D · Scryfall API</p>
+            <p class="card-title">Draft Table</p>
+            <p class="card-desc">Live 8-player booster draft. Pick cards from a real set, watch opponents pick in real time, build your pool across 3 packs.</p>
+            <span class="card-arrow">→</span>
+          </div>
+        </a>
+        <div class="card-glow"></div>
+      </div>
+    </div>
+
+    <!-- ── Draft Results ── -->
+    <div class="card-outer card-results">
+      <div class="card-tilt">
+        <a class="demo-card" href="./demos/draft-results.html">
+          <div class="card-preview">
+            <canvas id="c-results"></canvas>
+          </div>
+          <div class="card-body">
+            <p class="card-tag">JSON · Canvas · Lazy Load</p>
+            <p class="card-title">Draft Results</p>
+            <p class="card-desc">Post-draft dashboard. Browse each player's 300-card pool, filter by color and type, then build and export a 40-card deck.</p>
+            <span class="card-arrow">→</span>
+          </div>
+        </a>
+        <div class="card-glow"></div>
+      </div>
+    </div>
+
+    <!-- ── Wizard's Table ── -->
+    <div class="card-outer card-wizard">
+      <div class="card-tilt">
+        <a class="demo-card" href="./demos/wizard-table.html">
+          <div class="card-preview">
+            <canvas id="c-wizard"></canvas>
+          </div>
+          <div class="card-body">
+            <p class="card-tag">Three.js · WebGL · Scryfall API</p>
+            <p class="card-title">Wizard's Table</p>
+            <p class="card-desc">A magic castle chamber. Four wizards play Magic: The Gathering while a cinematic camera flies around the candlelit table.</p>
+            <span class="card-arrow">→</span>
+          </div>
+        </a>
+        <div class="card-glow"></div>
+      </div>
+    </div>
+
+    <!-- ── Shader Lab ── -->
+    <div class="card-outer card-shaders">
+      <div class="card-tilt">
+        <a class="demo-card" href="./demos/shaders.html">
+          <div class="card-preview">
+            <canvas id="c-shaders"></canvas>
+          </div>
+          <div class="card-body">
+            <p class="card-tag">Three.js · WebGL · GLSL</p>
+            <p class="card-title">Shader Lab</p>
+            <p class="card-desc">Six mouse-reactive GLSL fragment shaders on a live 3D Magic: The Gathering card rendered in Three.js.</p>
+            <span class="card-arrow">→</span>
+          </div>
+        </a>
+        <div class="card-glow"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════
+   PREVIEW CANVAS ANIMATIONS
+════════════════════════════════════════════ */
+const dpr = window.devicePixelRatio || 1;
+
+/* — Pack: golden nebula + ray burst + dust — */
+const packPts = Array.from({ length: 55 }, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 1.4 + 0.3,
+  vy: Math.random() * 0.0028 + 0.0008,
+  a: Math.random() * 0.55 + 0.18,
+  hue: 28 + Math.random() * 38,
+  f: Math.random() * 2.5 + 0.8,
+  ph: Math.random() * Math.PI * 2,
+}));
+
+function drawPack(ctx, W, H, t) {
+  ctx.fillStyle = '#030012';
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * .5, cy = H * .52;
+  const gn = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * .46);
+  gn.addColorStop(0, `rgba(230,165,20,${.32 + Math.sin(t * .8) * .08})`);
+  gn.addColorStop(.4, 'rgba(140,75,0,.1)');
+  gn.addColorStop(1, 'transparent');
+  ctx.fillStyle = gn;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(t * .1);
+  const rLen = Math.min(W, H) * .56;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const sp = Math.PI / 12 * .45;
+    const al = .042 + Math.sin(t * 1.5 + i * .65) * .016;
+    const lg = ctx.createLinearGradient(0, 0, Math.cos(a) * rLen, Math.sin(a) * rLen);
+    lg.addColorStop(0, `rgba(230,170,30,${al})`);
+    lg.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, rLen, a - sp, a + sp);
+    ctx.closePath();
+    ctx.fillStyle = lg;
+    ctx.fill();
+  }
+  ctx.restore();
+
+  packPts.forEach(p => {
+    p.y -= p.vy;
+    if (p.y < -.02) p.y = 1.02;
+    const al = p.a * (.45 + Math.sin(t * p.f + p.ph) * .32);
+    ctx.beginPath();
+    ctx.arc(p.x * W, p.y * H, p.r * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue},88%,70%,${al})`;
+    ctx.fill();
+  });
+}
+
+/* — Draft: portal vortex + mana orbs — */
+const draftSparks = Array.from({ length: 55 }, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 1.2 + .25,
+  a: Math.random() * .45 + .1,
+  h: Math.random() * 360,
+  f: Math.random() * 3 + 1,
+  ph: Math.random() * Math.PI * 2,
+}));
+
+const MANA = ['#F0F0D8','#4488FF','#BB66EE','#FF4422','#22BB55','#CCAA44'];
+
+const RINGS = [
+  { rx: .42, ry: .265, spd:  .12, lw: 1.5, dash: null },
+  { rx: .35, ry: .22,  spd: -.20, lw: 1.2, dash: null },
+  { rx: .28, ry: .175, spd:  .32, lw: 1.0, dash: [4,8] },
+  { rx: .21, ry: .132, spd: -.48, lw: .8,  dash: [3,6] },
+  { rx: .145, ry: .09, spd:  .72, lw: .65, dash: [2,4] },
+  { rx: .075, ry: .047, spd: -1.1, lw: .5, dash: null },
+];
+
+function drawDraft(ctx, W, H, t) {
+  ctx.fillStyle = '#070018';
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * .5, cy = H * .5;
+  const gc = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * .44);
+  gc.addColorStop(0, `rgba(120,60,240,${.38 + Math.sin(t) * .08})`);
+  gc.addColorStop(.45, 'rgba(60,0,160,.12)');
+  gc.addColorStop(1, 'transparent');
+  ctx.fillStyle = gc;
+  ctx.fillRect(0, 0, W, H);
+
+  RINGS.forEach((ring, ri) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * ring.spd);
+    const hue = ((t * 45 + ri * 52) % 360);
+    ctx.strokeStyle = `hsla(${hue},90%,78%,${.55 - ri * .06})`;
+    ctx.lineWidth = ring.lw * dpr;
+    if (ring.dash) ctx.setLineDash(ring.dash.map(v => v * dpr));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ring.rx * W, ring.ry * H, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
+
+  const oRx = RINGS[0].rx * W, oRy = RINGS[0].ry * H;
+  const orbOff = t * RINGS[0].spd;
+  MANA.forEach((col, i) => {
+    const a = (i / 6) * Math.PI * 2 + orbOff;
+    const ox = cx + Math.cos(a) * oRx;
+    const oy = cy + Math.sin(a) * oRy;
+    const gr = ctx.createRadialGradient(ox, oy, 0, ox, oy, 18 * dpr);
+    gr.addColorStop(0, col + 'ee'); gr.addColorStop(.45, col + '55'); gr.addColorStop(1, 'transparent');
+    ctx.beginPath(); ctx.arc(ox, oy, 18 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.beginPath(); ctx.arc(ox, oy, 5.5 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+  });
+
+  const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 22 * dpr);
+  cg.addColorStop(0, `rgba(210,190,255,${.65 + Math.sin(t * 3.2) * .2})`);
+  cg.addColorStop(.4, 'rgba(140,80,255,.18)');
+  cg.addColorStop(1, 'transparent');
+  ctx.beginPath(); ctx.arc(cx, cy, 22 * dpr, 0, Math.PI * 2);
+  ctx.fillStyle = cg; ctx.fill();
+
+  draftSparks.forEach(p => {
+    const al = p.a * (.3 + Math.sin(t * p.f + p.ph) * .3);
+    ctx.beginPath();
+    ctx.arc(p.x * W, p.y * H, p.r * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.h},80%,75%,${al})`;
+    ctx.fill();
+  });
+}
+
+/* — Results: perspective grid + floating player chips — */
+const PLAYERS = [
+  { name: 'YOU',  score: '3-0', color: '#aa55ff', win: true  },
+  { name: 'ARIA', score: '2-1', color: '#4488ff', win: true  },
+  { name: 'KAEL', score: '1-2', color: '#ff4422', win: false },
+  { name: 'ZORA', score: '0-3', color: '#22cc88', win: false },
+];
+
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawResults(ctx, W, H, t) {
+  ctx.fillStyle = '#040018';
+  ctx.fillRect(0, 0, W, H);
+
+  const gr = ctx.createRadialGradient(W * .5, 0, 0, W * .5, H * .35, W * .6);
+  gr.addColorStop(0, `rgba(0,180,160,${.12 + Math.sin(t * .6) * .04})`);
+  gr.addColorStop(1, 'transparent');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(0,200,180,.09)';
+  ctx.lineWidth = dpr * .5;
+  const vpx = W * .5, vpy = H * .28;
+  for (let i = 0; i <= 10; i++) {
+    ctx.beginPath(); ctx.moveTo(vpx, vpy); ctx.lineTo(W * i / 10, H); ctx.stroke();
+  }
+  for (let j = 1; j <= 7; j++) {
+    const f = j / 8, yl = vpy + (H - vpy) * f;
+    ctx.beginPath();
+    ctx.moveTo(vpx + (0 - vpx) * f, yl);
+    ctx.lineTo(vpx + (W - vpx) * f, yl);
+    ctx.stroke();
+  }
+
+  const padX = W * .055, padY = H * .07;
+  const cw = W * .5 - padX * 1.5, ch = H * .5 - padY * 1.5;
+
+  PLAYERS.forEach((p, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const px = padX + col * (cw + padX);
+    const py = padY + row * (ch + padY);
+    const pulse = 1 + Math.sin(t * 1.8 + i * 1.1) * .016;
+
+    ctx.save();
+    ctx.translate(px + cw / 2, py + ch / 2);
+    ctx.scale(pulse, pulse);
+
+    rrect(ctx, -cw/2, -ch/2, cw, ch, 6 * dpr);
+    ctx.fillStyle = p.color + '28'; ctx.fill();
+    ctx.strokeStyle = p.color + '88'; ctx.lineWidth = dpr; ctx.stroke();
+
+    const aR = Math.min(cw, ch) * .22, ay = -ch * .1;
+    const ga = ctx.createRadialGradient(0, ay, 0, 0, ay, aR * 1.8);
+    ga.addColorStop(0, p.color + '50'); ga.addColorStop(1, 'transparent');
+    ctx.beginPath(); ctx.arc(0, ay, aR * 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = ga; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(0, ay, aR, 0, Math.PI * 2);
+    ctx.fillStyle = p.color + '2a';
+    ctx.strokeStyle = p.color + 'cc';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.font = `bold ${7.5 * dpr}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.name, 0, ay);
+
+    ctx.fillStyle = p.win ? '#44ee88' : '#ff5555';
+    ctx.font = `bold ${9.5 * dpr}px sans-serif`;
+    ctx.fillText(p.score, 0, ch * .28);
+
+    ctx.restore();
+  });
+}
+
+/* — Wizard Table: candlelit chamber top-down — */
+const wizardSparks = Array.from({ length: 60 }, () => ({
+  r: Math.random() * 0.44 + 0.06,
+  ang: Math.random() * Math.PI * 2,
+  speed: (0.2 + Math.random() * 0.4) * (Math.random() > 0.5 ? 1 : -1),
+  y: Math.random() * 0.8 + 0.1,
+  a: Math.random() * 0.7 + 0.15,
+  hue: Math.random() > 0.55 ? 28 + Math.random() * 18 : 250 + Math.random() * 50,
+  r2: Math.random() * 1.2 + 0.3,
+  ph: Math.random() * Math.PI * 2,
+}));
+
+const _PI = Math.PI;
+function drawWizardTable(ctx, W, H, t) {
+  ctx.fillStyle = '#08050f';
+  ctx.fillRect(0, 0, W, H);
+
+  const PI = _PI;
+  const cx = W * .5, cy = H * .5;
+  const minD = Math.min(W, H);
+
+  // Candlelight radial glow at center
+  const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, minD * .42);
+  cg.addColorStop(0, `rgba(210,115,25,${.28 + Math.sin(t * 1.4) * .07})`);
+  cg.addColorStop(.4, 'rgba(130,55,5,.09)');
+  cg.addColorStop(1, 'transparent');
+  ctx.fillStyle = cg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Table circle
+  const tableR = minD * .28;
+  ctx.strokeStyle = `rgba(80,40,10,${.55 + Math.sin(t * .8) * .1})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(cx, cy, tableR, 0, Math.PI * 2); ctx.stroke();
+
+  // Table fill
+  ctx.fillStyle = 'rgba(28,12,4,.7)';
+  ctx.beginPath(); ctx.arc(cx, cy, tableR, 0, Math.PI * 2); ctx.fill();
+
+  // Cards on table (6 small rects, scattered around center)
+  const cardSlots = [
+    [-0.32, -0.24], [0.32, -0.24], [-0.32, 0.24],
+    [0.32, 0.24], [0, -0.42], [0, 0.42],
+  ];
+  cardSlots.forEach(([dx, dz], i) => {
+    const cxc = cx + dx * tableR, cyc = cy + dz * tableR;
+    const angle = (i * 0.3 + t * 0.06 + Math.sin(t * 0.5 + i) * 0.04);
+    const cw = 10 * dpr, ch = 14 * dpr;
+    ctx.save();
+    ctx.translate(cxc, cyc);
+    ctx.rotate(angle);
+    ctx.fillStyle = `rgba(140,100,20,${.65 + Math.sin(t * 0.7 + i * 1.1) * .12})`;
+    ctx.fillRect(-cw/2, -ch/2, cw, ch);
+    ctx.strokeStyle = 'rgba(200,160,40,.45)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-cw/2, -ch/2, cw, ch);
+    ctx.restore();
+  });
+
+  // 4 wizard silhouettes at cardinal points
+  const wDefs = [
+    { ang: PI/2,   color: '#1a3a6a' },
+    { ang: 0,      color: '#4a1a1a' },
+    { ang: -PI/2,  color: '#1a4a20' },
+    { ang: PI,     color: '#3a2a14' },
+  ];
+  const wR = tableR + minD * .13;
+  wDefs.forEach(({ ang, color }) => {
+    const wx = cx + Math.cos(ang) * wR;
+    const wy = cy + Math.sin(ang) * wR;
+    // robe body (triangle)
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy - minD * .055);
+    ctx.lineTo(wx - minD * .03, wy + minD * .06);
+    ctx.lineTo(wx + minD * .03, wy + minD * .06);
+    ctx.closePath();
+    ctx.fill();
+    // head
+    ctx.fillStyle = '#7a5535';
+    ctx.beginPath();
+    ctx.arc(wx, wy - minD * .062, minD * .018, 0, Math.PI * 2);
+    ctx.fill();
+    // hat
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy - minD * .105);
+    ctx.lineTo(wx - minD * .014, wy - minD * .078);
+    ctx.lineTo(wx + minD * .014, wy - minD * .078);
+    ctx.closePath();
+    ctx.fill();
+    // eye glow
+    const eyeA = `rgba(100,200,255,${.5 + Math.sin(t * 2.2 + ang) * .3})`;
+    ctx.fillStyle = eyeA;
+    ctx.beginPath(); ctx.arc(wx - 2*dpr, wy - minD*.059, 1.2*dpr, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(wx + 2*dpr, wy - minD*.059, 1.2*dpr, 0, Math.PI*2); ctx.fill();
+  });
+
+  // 3 candle points on table
+  const candleOffs = [[-0.14,-0.16],[0.14,-0.08],[0,0.20]];
+  candleOffs.forEach(([dx,dz], i) => {
+    const intensity = .6 + Math.sin(t * 7 + i * 2) * .2;
+    const cxc = cx + dx * tableR, cyc = cy + dz * tableR;
+    const lg = ctx.createRadialGradient(cxc, cyc, 0, cxc, cyc, 18*dpr);
+    lg.addColorStop(0, `rgba(255,200,80,${intensity})`);
+    lg.addColorStop(.5, `rgba(200,100,20,${intensity*.35})`);
+    lg.addColorStop(1, 'transparent');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.arc(cxc, cyc, 18*dpr, 0, Math.PI*2); ctx.fill();
+  });
+
+  // Magic particles / orbiting sparks
+  wizardSparks.forEach(p => {
+    const angle = p.ang + t * p.speed;
+    const px = cx + Math.cos(angle) * p.r * minD;
+    const py = cy + Math.sin(angle) * p.r * minD;
+    const al = p.a * (.4 + Math.sin(t * p.r2 + p.ph) * .35);
+    ctx.beginPath(); ctx.arc(px, py, p.r2 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue},90%,72%,${al})`;
+    ctx.fill();
+  });
+}
+
+/* — Shaders: plasma-style radial blobs + spinning card outline — */
+function drawShaders(ctx, W, H, t) {
+  ctx.fillStyle = '#030012';
+  ctx.fillRect(0, 0, W, H);
+
+  // Layered rainbow radial glows orbiting center
+  for (let i = 0; i < 7; i++) {
+    const fi = i / 7;
+    const angle = t * (0.22 + fi * 0.14) + fi * Math.PI * 2;
+    const rx = W * 0.5 + Math.cos(angle) * W * 0.28;
+    const ry = H * 0.5 + Math.sin(angle) * H * 0.28;
+    const r = W * 0.28;
+    const hue = (fi * 360 + t * 55) % 360;
+    const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, r);
+    grd.addColorStop(0, `hsla(${hue},100%,65%,0.22)`);
+    grd.addColorStop(1, 'transparent');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Mini card outline spinning gently
+  const cx = W * 0.5, cy = H * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.sin(t * 0.32) * 0.12);
+  const cw = 52, ch = 73;
+  const r = 5;
+  // Glowing card body
+  ctx.shadowBlur = 18; ctx.shadowColor = 'rgba(220,80,255,0.7)';
+  ctx.strokeStyle = 'rgba(230,100,255,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-cw/2, -ch/2, cw, ch, r);
+  ctx.stroke();
+  // Inner shimmer line
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,200,255,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(-cw/2 + 4, -ch/2 + 4, cw - 8, ch - 8, r - 1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ── unified preview animation loop ── */
+(function() {
+  const setups = [
+    { id: 'c-pack',    fn: drawPack         },
+    { id: 'c-draft',   fn: drawDraft        },
+    { id: 'c-results', fn: drawResults      },
+    { id: 'c-wizard',  fn: drawWizardTable  },
+    { id: 'c-shaders', fn: drawShaders      },
+  ].map(({ id, fn }) => {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0)  { el.width  = r.width  * dpr; el.height = r.height * dpr; }
+    };
+    window.addEventListener('resize', sync);
+    return { ctx: el.getContext('2d'), fn, el, sync };
+  }).filter(Boolean);
+
+  let t = 0;
+  requestAnimationFrame(function start() {
+    setups.forEach(s => s.sync());  // size canvases after first layout
+    (function loop() {
+      setups.forEach(s => s.fn(s.ctx, s.el.width, s.el.height, t));
+      t += .016;
+      requestAnimationFrame(loop);
+    })();
+  });
+})();
+
+/* ════════════════════════════════════════════
+   CARD TILT — spring physics, holo CSS vars
+════════════════════════════════════════════ */
+(function() {
+  const ACCENTS = {
+    'card-pack':    '200,140,20',
+    'card-draft':   '120,60,255',
+    'card-results': '0,200,185',
+    'card-wizard':  '200,100,20',
+    'card-shaders': '200,0,255',
+  };
+
+  class Tilt {
+    constructor(outer) {
+      this.outer = outer;
+      this.tilt  = outer.querySelector('.card-tilt');
+      this.card  = outer.querySelector('.demo-card');
+      this.rx = this.ry = this.tx = this.ty = 0;
+      this.on = false; this.running = false;
+      const key = Object.keys(ACCENTS).find(k => outer.classList.contains(k));
+      this.accent = ACCENTS[key] || '120,120,255';
+      outer.addEventListener('mousemove', e => this.move(e));
+      outer.addEventListener('mouseleave', () => this.leave());
+    }
+
+    move(e) {
+      const r = this.outer.getBoundingClientRect();
+      const dx = (e.clientX - r.left) / r.width;
+      const dy = (e.clientY - r.top)  / r.height;
+      this.tx = -(dy * 2 - 1) * 16;
+      this.ty =  (dx * 2 - 1) * 16;
+      this.on = true;
+      this.tilt.style.setProperty('--mx', (dx * 100).toFixed(1) + '%');
+      this.tilt.style.setProperty('--my', (dy * 100).toFixed(1) + '%');
+      this.tilt.style.setProperty('--holo-angle',
+        (Math.atan2(dy * 2 - 1, dx * 2 - 1) * 180 / Math.PI + 90).toFixed(1) + 'deg');
+      if (!this.running) this.tick();
+    }
+
+    leave() { this.tx = this.ty = 0; this.on = false; if (!this.running) this.tick(); }
+
+    tick() {
+      this.running = true;
+      const L = .11;
+      this.rx += (this.tx - this.rx) * L;
+      this.ry += (this.ty - this.ry) * L;
+
+      this.tilt.style.transform =
+        `rotateX(${this.rx.toFixed(3)}deg) rotateY(${this.ry.toFixed(3)}deg)`;
+
+      const lift = this.on ? 1 : 0;
+      const sx = this.ry * 2.2;
+      const sy = -this.rx * 2 + (this.on ? 44 : 20);
+      const glow = (.25 + Math.abs(this.rx + this.ry) * .004) * lift;
+      const a = this.accent;
+
+      this.card.style.boxShadow = [
+        `inset 0 1px 0 rgba(255,255,255,${(.07 + lift * .05).toFixed(2)})`,
+        `inset 0 -1px 0 rgba(0,0,0,.45)`,
+        `0 4px 8px rgba(0,0,0,.45)`,
+        `${(sx * .3).toFixed(1)}px ${Math.max(sy * .25, 6).toFixed(1)}px 20px rgba(0,0,0,.6)`,
+        `${(sx * .6).toFixed(1)}px ${Math.max(sy * .5, 12).toFixed(1)}px 55px rgba(0,0,0,.5)`,
+        `${sx.toFixed(1)}px ${sy.toFixed(1)}px 110px rgba(${a},${glow.toFixed(3)})`,
+      ].join(', ');
+
+      if (!this.on && Math.abs(this.rx) < .015 && Math.abs(this.ry) < .015) {
+        this.running = false;
+        this.tilt.style.transform = '';
+        this.card.style.boxShadow = '';
+      } else {
+        requestAnimationFrame(() => this.tick());
+      }
+    }
+  }
+
+  document.querySelectorAll('.card-outer').forEach(o => new Tilt(o));
+})();
+
+/* ════════════════════════════════════════════
+   BACKGROUND — animated triangle grid
+════════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('bg');
+  const ctx    = canvas.getContext('2d');
+  const tri    = document.createElement('canvas');
+  const triCtx = tri.getContext('2d');
+
+  function resize() { canvas.width = tri.width = innerWidth; canvas.height = tri.height = innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const BUCKETS = 24, STEP_HUE = 360 / BUCKETS, CAP = 1200;
+  const upB   = Array.from({ length: BUCKETS }, () => ({ xy: new Float32Array(CAP), n: 0, sum: 0 }));
+  const downB = Array.from({ length: BUCKETS }, () => ({ xy: new Float32Array(CAP), n: 0, sum: 0 }));
+
+  function refreshGrid(W, H, CX, CY) {
+    triCtx.clearRect(0, 0, W, H);
+    const sz = 96, s = sz * .46;
+    const cols = Math.ceil(W / sz) + 3, rows = Math.ceil(H / (sz * .866)) + 3;
+
+    for (let b = 0; b < BUCKETS; b++) { upB[b].n = upB[b].sum = downB[b].n = downB[b].sum = 0; }
+
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const x = c * sz + (r & 1 ? sz * .5 : 0), y = r * sz * .866;
+        const d  = Math.hypot(x - CX, y - CY) / Math.hypot(CX, CY);
+        const al = Math.max(0, (.55 - d * .48) * (.45 + Math.sin(bgT * 1.2 + d * 5) * .35));
+        if (al < .02) continue;
+        const hue = ((c * 22 + r * 15 + bgT * 38) % 360 + 360) % 360;
+        const bi  = Math.min(BUCKETS - 1, Math.floor(hue / STEP_HUE));
+        const ub  = upB[bi];
+        if (ub.n < CAP - 1) { ub.xy[ub.n++] = x; ub.xy[ub.n++] = y; ub.sum += al; }
+        if (al > .08) {
+          const db = downB[(bi + 12) % BUCKETS];
+          if (db.n < CAP - 1) { db.xy[db.n++] = x; db.xy[db.n++] = y; db.sum += al; }
+        }
+      }
+    }
+
+    triCtx.lineWidth = 1.0;
+    for (let b = 0; b < BUCKETS; b++) {
+      const ub = upB[b];
+      if (ub.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + bgT * 38},100%,76%,${Math.min(ub.sum / (ub.n >> 1), .72)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < ub.n; i += 2) {
+          const x = ub.xy[i], y = ub.xy[i + 1];
+          triCtx.moveTo(x, y - s); triCtx.lineTo(x + s * .866, y + s * .5);
+          triCtx.lineTo(x - s * .866, y + s * .5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+      const db = downB[b];
+      if (db.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + bgT * 38},100%,70%,${Math.min(db.sum / (db.n >> 1) * .7, .55)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < db.n; i += 2) {
+          const x = db.xy[i], y = db.xy[i + 1];
+          triCtx.moveTo(x, y + s); triCtx.lineTo(x + s * .866, y - s * .5);
+          triCtx.lineTo(x - s * .866, y - s * .5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+    }
+  }
+
+  let bgT = 0, frameN = 0;
+  (function frame() {
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#030012';
+    ctx.fillRect(0, 0, W, H);
+    if (frameN % 8 === 0) refreshGrid(W, H, W / 2, H / 2);
+    ctx.drawImage(tri, 0, 0);
+    bgT += .009; frameN++;
+    requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>

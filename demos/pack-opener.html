@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pack Opener</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #020010;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  font-family: 'Palatino Linotype', Palatino, serif;
+}
+
+#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+/* ══ SCENE ══ */
+#scene {
+  position: fixed; inset: 0; z-index: 2;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 28px;
+}
+
+/* ══ 3-D PACK ══ */
+#pack-scene { perspective: 900px; perspective-origin: 50% 45%; }
+
+#pack-3d {
+  width: 178px;
+  height: 292px;
+  transform-style: preserve-3d;
+  animation: packFloat 6s ease-in-out infinite;
+  position: relative;
+  cursor: default;
+}
+
+@keyframes packFloat {
+  0%,100% { transform: rotateY(-10deg) rotateX(4deg) translateY(0); }
+  50%      { transform: rotateY(-3deg)  rotateX(1deg) translateY(-10px); }
+}
+
+/* ─ faces ─ */
+.pf {
+  position: absolute;
+  border-radius: 13px;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+/* FRONT */
+#pf-front {
+  width: 178px; height: 292px;
+  transform: translateZ(5px);
+  background: linear-gradient(168deg,
+    #06001c 0%, #0c0032 28%, #060028 62%, #020012 100%
+  );
+  border: 1.5px solid rgba(200,170,80,0.4);
+}
+
+/* BACK */
+#pf-back {
+  width: 178px; height: 292px;
+  transform: translateZ(-5px) rotateY(180deg);
+  background: #040018;
+  border: 1.5px solid rgba(200,170,80,0.25);
+}
+
+/* SPINE (right edge) */
+#pf-spine {
+  width: 10px; height: 292px;
+  border-radius: 0 3px 3px 0;
+  /* translateZ places it at X = width/2 after rotateY(90deg) */
+  transform: rotateY(90deg) translateZ(84px);
+  background: linear-gradient(to right, #7a5a08, #c49020, #e8b830, #c49020, #7a5a08);
+  left: 84px; top: 0;           /* start at pack center; transform does the rest */
+}
+
+/* ── PACK FRONT CONTENT ── */
+/* Gold header */
+.p-header {
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 56px;
+  z-index: 3;
+  background: linear-gradient(90deg,
+    #5a3a00, #b88010, #f8cc40, #ffe060, #f8cc40, #b88010, #5a3a00
+  );
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px;
+  overflow: hidden;
+}
+.p-header::before {          /* inner shine */
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, transparent 55%);
+}
+.p-header::after {           /* bottom border line */
+  content: '';
+  position: absolute; bottom: 0; left: 8px; right: 8px; height: 1px;
+  background: rgba(120,80,0,0.6);
+}
+.p-magic {
+  font-size: 6.5px; font-weight: 900;
+  letter-spacing: 4px; color: #1a0c00;
+  text-transform: uppercase;
+  font-family: 'Times New Roman', Times, serif;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.28);
+  z-index: 1;
+}
+.p-gathering {
+  font-size: 12.5px; font-weight: 900;
+  font-style: italic;
+  color: #12080; letter-spacing: .8px;
+  font-family: 'Times New Roman', Times, serif;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.2);
+  z-index: 1;
+  color: #140a00;
+}
+
+/* Art window */
+.p-art {
+  position: absolute;
+  top: 59px; left: 9px; right: 9px; height: 154px;
+  border-radius: 5px; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% 28%, rgba(0,210,255,0.14), transparent 55%),
+    radial-gradient(ellipse at 22% 78%, rgba(160,0,255,0.22), transparent 50%),
+    radial-gradient(ellipse at 78% 72%, rgba(0,80,255,0.18), transparent 50%),
+    linear-gradient(180deg, #030018, #090034, #030018);
+  border: 1px solid rgba(200,170,80,0.2);
+}
+
+/* circuit grid */
+.p-art::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background:
+    repeating-linear-gradient(0deg,
+      transparent, transparent 20px,
+      rgba(0,180,255,0.045) 20px, rgba(0,180,255,0.045) 21px),
+    repeating-linear-gradient(90deg,
+      transparent, transparent 20px,
+      rgba(0,180,255,0.04) 20px, rgba(0,180,255,0.04) 21px);
+}
+
+/* silhouette figure */
+.p-figure {
+  position: absolute; bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 58px; height: 118px; z-index: 2;
+  background: linear-gradient(to top,
+    rgba(0,200,255,.55), rgba(150,0,255,.30), transparent
+  );
+  clip-path: polygon(
+    38% 100%, 33% 76%, 18% 65%, 24% 50%, 14% 40%,
+    30% 30%, 36% 14%, 50% 0%, 64% 14%, 70% 30%,
+    86% 40%, 76% 50%, 82% 65%, 67% 76%, 62% 100%
+  );
+  animation: figGlow 3s ease-in-out infinite alternate;
+}
+@keyframes figGlow {
+  from { filter: drop-shadow(0 0 7px rgba(0,200,255,.6)); }
+  to   { filter: drop-shadow(0 0 18px rgba(160,0,255,.85)); }
+}
+
+.p-orb {
+  position: absolute; border-radius: 50%; z-index: 2;
+  animation: oGlow 2.2s ease-in-out infinite alternate;
+}
+.p-orb1 {
+  width: 28px; height: 28px; top: 12px; right: 14px;
+  background: radial-gradient(circle, rgba(0,220,255,.65), transparent);
+  box-shadow: 0 0 14px rgba(0,190,255,.5);
+}
+.p-orb2 {
+  width: 20px; height: 20px; top: 28px; left: 18px;
+  background: radial-gradient(circle, rgba(200,0,255,.55), transparent);
+  box-shadow: 0 0 12px rgba(170,0,255,.45);
+}
+@keyframes oGlow {
+  from { opacity:.5; transform:scale(.9); }
+  to   { opacity:1;  transform:scale(1.1); }
+}
+
+/* pack art image fills the window */
+.p-art img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover; object-position: center top;
+  z-index: 0;
+}
+/* dark gradient over art so text remains readable */
+.p-art-mask {
+  position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg,
+    rgba(0,0,0,.25) 0%, rgba(0,0,0,.05) 55%, rgba(0,0,0,.6) 100%
+  );
+}
+
+/* set line across art bottom */
+.p-set-stripe {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 22px;
+  z-index: 3;
+  background: linear-gradient(90deg,
+    rgba(0,0,0,.8) 0%, rgba(0,40,80,.9) 50%, rgba(0,0,0,.8) 100%
+  );
+  display: flex; align-items: center; justify-content: center;
+}
+.p-set-stripe span {
+  font-size: 7px; letter-spacing: 2.5px;
+  text-transform: uppercase;
+  background: linear-gradient(to right, #00d4ff, #a000ff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  font-weight: 700;
+}
+
+/* Footer */
+.p-footer {
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 76px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.35) 100%);
+  padding-bottom: 4px;
+}
+.p-setname {
+  font-size: 10px; font-weight: 900; letter-spacing: 2px;
+  text-align: center; line-height: 1.35; text-transform: uppercase;
+  background: linear-gradient(135deg, #00d4ff, #8800ff, #ff00cc);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.p-rarity  {
+  font-size: 7px; letter-spacing: 1.8px;
+  color: rgba(255,215,0,.75); text-transform: uppercase;
+}
+.p-count   {
+  font-size: 6px; letter-spacing: 1px;
+  color: rgba(255,255,255,.38); text-transform: uppercase;
+}
+
+/* holographic stripe overlay */
+.p-holo {
+  position: absolute; inset: 0; border-radius: 13px; z-index: 10;
+  background: repeating-linear-gradient(
+    -52deg, transparent 0px, transparent 7px,
+    rgba(255,255,255,.012) 7px, rgba(255,255,255,.012) 8px
+  );
+  pointer-events: none;
+}
+/* moving shine */
+.p-shine {
+  position: absolute; inset: 0; border-radius: 13px; z-index: 11;
+  background: linear-gradient(112deg,
+    transparent 14%, rgba(220,200,255,.14) 50%, transparent 86%
+  );
+  animation: pShine 4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes pShine {
+  0%,100% { transform: translateX(-160%); }
+  60%     { transform: translateX(160%); }
+}
+
+/* ══ BUTTON ══ */
+#open-btn {
+  padding: 15px 62px;
+  font-size: 22px; font-weight: 900;
+  letter-spacing: 7px; text-transform: uppercase; color: #fff;
+  background: linear-gradient(90deg,
+    #5500aa, #aa00ff, #ff00aa, #aa00ff, #5500aa
+  );
+  background-size: 300% 100%;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 50px; cursor: pointer;
+  box-shadow: 0 0 30px rgba(180,0,255,.55), 0 0 80px rgba(120,0,200,.3);
+  animation: btnGlow 2.2s ease-in-out infinite alternate, btnShift 4s linear infinite;
+  transition: transform .12s;
+}
+#open-btn:hover  { transform: scale(1.07); }
+#open-btn:active { transform: scale(.97); }
+@keyframes btnGlow {
+  from { box-shadow: 0 0 30px rgba(180,0,255,.55), 0 0 80px rgba(120,0,200,.3); }
+  to   { box-shadow: 0 0 55px rgba(255,0,200,.85), 0 0 130px rgba(200,0,255,.5); }
+}
+@keyframes btnShift { to { background-position: 300% 0; } }
+
+/* ══ LOADING ══ */
+#loading {
+  position: fixed; inset: 0; background: #020010; z-index: 200;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px; color: rgba(160,100,255,.85);
+  font-size: 12px; letter-spacing: 4px; text-transform: uppercase;
+}
+.spinner {
+  width: 46px; height: 46px;
+  border: 2px solid rgba(110,0,255,.15);
+  border-top-color: rgba(180,100,255,.9);
+  border-radius: 50%;
+  animation: spin .85s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══ CARDS ══ */
+.card-wrap {
+  position: fixed;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  z-index: 3;
+  perspective: 700px;
+}
+
+.card-inner {
+  width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  position: relative;
+  border-radius: 10px;
+}
+
+.card-face {
+  position: absolute; inset: 0;
+  border-radius: 10px; overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* front faces viewer at rotateY(180deg) */
+.card-front {
+  transform: rotateY(180deg);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 10px 40px rgba(0,0,0,.9);
+}
+.card-front img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+
+/* MTG card back — real Scryfall image */
+.card-back {
+  box-shadow: 0 0 0 1px rgba(170,130,40,.35), 0 10px 40px rgba(0,0,0,.9);
+}
+.card-back img {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover; border-radius: 10px;
+}
+
+.card-fallback {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px; padding: 8px; text-align: center;
+}
+.card-fallback .cf-name {
+  font-size: 8px; color: rgba(255,255,255,.5); letter-spacing: .5px; line-height: 1.4;
+}
+
+/* glare overlay (appears on hover) */
+.card-glare {
+  position: absolute; inset: 0; border-radius: 10px; z-index: 5;
+  pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.18), transparent 65%);
+  transition: opacity .2s;
+}
+
+/* ══ SPARKS ══ */
+.spark {
+  position: fixed; border-radius: 50%;
+  pointer-events: none; will-change: transform, opacity; z-index: 4;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <span>Summoning Cards…</span>
+</div>
+
+<div id="scene" style="display:none">
+
+  <!-- 3-D MTG booster pack -->
+  <div id="pack-scene">
+    <div id="pack-3d">
+
+      <div id="pf-back"  class="pf"></div>
+      <div id="pf-spine" class="pf"></div>
+
+      <div id="pf-front" class="pf">
+        <img src="https://cards.scryfall.io/art_crop/front/c/5/c57b4876-5387-4f73-b8e2-8e7bdca8b0bc.jpg?1753786857"
+             alt="pack art" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:13px;">
+        <div class="p-holo"></div>
+        <div class="p-shine"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <button id="open-btn">OPEN</button>
+</div>
+
+<script src="../node_modules/animejs/dist/bundles/anime.umd.js"></script>
+<script>
+'use strict';
+const { animate } = anime;
+
+// ═══════════════════════════════════════════
+// BACKGROUND — 60fps
+// Triangle grid rendered to offscreen canvas,
+// updated every 8 frames (~7fps) so the main
+// loop only does a fast GPU blit each frame.
+// Total: ~20 draw calls/frame.
+// ═══════════════════════════════════════════
+(function () {
+  const canvas = document.getElementById('bg');
+  const ctx    = canvas.getContext('2d');
+
+  // Offscreen canvas: triangle grid lives here
+  const tri    = document.createElement('canvas');
+  const triCtx = tri.getContext('2d');
+
+  function resize() {
+    canvas.width = tri.width  = innerWidth;
+    canvas.height = tri.height = innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Pre-allocated bucket arrays — no GC per frame
+  const BUCKETS  = 24;
+  const STEP_HUE = 360 / BUCKETS;
+  const CAP      = 1200;
+  const upB   = Array.from({length: BUCKETS}, () => ({xy: new Float32Array(CAP), n: 0, sum: 0}));
+  const downB = Array.from({length: BUCKETS}, () => ({xy: new Float32Array(CAP), n: 0, sum: 0}));
+
+  // Redraw triangle grid to offscreen canvas (called ~7fps)
+  function refreshGrid(W, H, CX, CY) {
+    triCtx.clearRect(0, 0, W, H);
+    const sz   = 96;           // larger = far fewer triangles (~200 vs 430)
+    const s    = sz * 0.46;
+    const cols = Math.ceil(W / sz) + 3;
+    const rows = Math.ceil(H / (sz * .866)) + 3;
+
+    for (let b = 0; b < BUCKETS; b++) { upB[b].n = 0; upB[b].sum = 0; downB[b].n = 0; downB[b].sum = 0; }
+
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const x  = c * sz + (r & 1 ? sz * .5 : 0);
+        const y  = r * sz * .866;
+        const d  = Math.hypot(x - CX, y - CY) / Math.hypot(CX, CY);
+        const al = Math.max(0, (.55 - d * .48) * (.45 + Math.sin(t * 1.2 + d * 5) * .35));
+        if (al < 0.02) continue;
+        const hue = ((c * 22 + r * 15 + t * 38) % 360 + 360) % 360;
+        const bi  = Math.min(BUCKETS - 1, Math.floor(hue / STEP_HUE));
+        const ub  = upB[bi];
+        if (ub.n < CAP - 1) { ub.xy[ub.n++] = x; ub.xy[ub.n++] = y; ub.sum += al; }
+        if (al > 0.08) {
+          const db = downB[(bi + 12) % BUCKETS];
+          if (db.n < CAP - 1) { db.xy[db.n++] = x; db.xy[db.n++] = y; db.sum += al; }
+        }
+      }
+    }
+
+    triCtx.lineWidth = 1.0;
+    for (let b = 0; b < BUCKETS; b++) {
+      const ub = upB[b];
+      if (ub.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + t * 38},100%,76%,${Math.min(ub.sum / (ub.n >> 1) * 1.0, 0.72)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < ub.n; i += 2) {
+          const x = ub.xy[i], y = ub.xy[i+1];
+          triCtx.moveTo(x, y-s); triCtx.lineTo(x+s*.866, y+s*.5); triCtx.lineTo(x-s*.866, y+s*.5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+      const db = downB[b];
+      if (db.n) {
+        triCtx.strokeStyle = `hsla(${b * STEP_HUE + t * 38},100%,70%,${Math.min(db.sum / (db.n >> 1) * 0.7, 0.55)})`;
+        triCtx.beginPath();
+        for (let i = 0; i < db.n; i += 2) {
+          const x = db.xy[i], y = db.xy[i+1];
+          triCtx.moveTo(x, y+s); triCtx.lineTo(x+s*.866, y-s*.5); triCtx.lineTo(x-s*.866, y-s*.5); triCtx.closePath();
+        }
+        triCtx.stroke();
+      }
+    }
+  }
+
+  let t = 0, frameN = 0;
+
+  function frame() {
+    const W = canvas.width, H = canvas.height;
+    const CX = W / 2, CY = H / 2;
+
+    // 1. Solid background fill (free — no gradient object)
+    ctx.fillStyle = '#020010';
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Triangle grid — update every 8 frames, blit every frame
+    if (frameN % 8 === 0) refreshGrid(W, H, CX, CY);
+    ctx.drawImage(tri, 0, 0);
+
+    // 3. Laser beams — 6 beams, 2 passes (12 total strokes)
+    const BEAMS = 6;
+    const reach = Math.max(W, H) * 0.9;
+
+    ctx.lineWidth = 5;
+    for (let i = 0; i < BEAMS; i++) {
+      const a   = (i / BEAMS) * Math.PI * 2 + t * 0.2;
+      const hue = (i * (360 / BEAMS) + t * 55) % 360;
+      const p   = 0.5 + Math.sin(t * 1.8 + i * 0.9) * 0.3;
+      ctx.strokeStyle = `hsla(${hue},100%,65%,${0.14 * p})`;
+      ctx.beginPath(); ctx.moveTo(CX, CY);
+      ctx.lineTo(CX + Math.cos(a) * reach, CY + Math.sin(a) * reach);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.0;
+    for (let i = 0; i < BEAMS; i++) {
+      const a   = (i / BEAMS) * Math.PI * 2 + t * 0.2;
+      const hue = (i * (360 / BEAMS) + t * 55) % 360;
+      const p   = 0.5 + Math.sin(t * 1.8 + i * 0.9) * 0.3;
+      ctx.strokeStyle = `hsla(${hue},55%,98%,${0.7 * p})`;
+      ctx.beginPath(); ctx.moveTo(CX, CY);
+      ctx.lineTo(CX + Math.cos(a) * reach, CY + Math.sin(a) * reach);
+      ctx.stroke();
+    }
+
+    // 4. Scan lines — 2 H + 1 V (5 fillRect calls, no gradient)
+    const sy0 = ((t * 110) % H + H) % H;
+    const sy1 = ((t * 110 + H / 2) % H + H) % H;
+    ctx.fillStyle = `hsl(${(t * 75) % 360},100%,70%)`;
+    ctx.globalAlpha = 0.38; ctx.fillRect(0, sy0 - 1, W, 2);
+    ctx.globalAlpha = 0.10; ctx.fillRect(0, sy0 - 6, W, 12);
+    ctx.fillStyle = `hsl(${(t * 75 + 180) % 360},100%,70%)`;
+    ctx.globalAlpha = 0.38; ctx.fillRect(0, sy1 - 1, W, 2);
+    ctx.globalAlpha = 0.10; ctx.fillRect(0, sy1 - 6, W, 12);
+    const sx = ((t * 65) % W + W) % W;
+    ctx.fillStyle = `hsl(${(t * 90 + 90) % 360},100%,70%)`;
+    ctx.globalAlpha = 0.30; ctx.fillRect(sx - 1, 0, 2, H);
+    ctx.globalAlpha = 0.08; ctx.fillRect(sx - 4, 0, 8, H);
+    ctx.globalAlpha = 1;
+
+    // 5. Prism rings — 2 arc strokes
+    const rPhase = t * 0.55;
+    for (let ri = 0; ri < 2; ri++) {
+      const prog = ((rPhase + ri * .5) % 1 + 1) % 1;
+      const r0   = prog * Math.max(W, H) * 0.62;
+      const al   = Math.max(0, 0.55 - prog * 0.75);
+      if (al < 0.01) continue;
+      ctx.strokeStyle = `hsla(${(ri * 150 + t * 40) % 360},100%,76%,${al})`;
+      ctx.lineWidth   = 1.2 + (1 - prog) * 1.8;
+      ctx.beginPath(); ctx.arc(CX, CY, Math.max(1, r0), 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 6. Central glow (1 gradient, stays)
+    const gr  = 170 + Math.sin(t * 1.1) * 45;
+    const glo = ctx.createRadialGradient(CX, CY, 0, CX, CY, gr);
+    glo.addColorStop(0,   `hsla(${280 + Math.sin(t*1.2)*65},100%,85%,0.38)`);
+    glo.addColorStop(0.2, `hsla(${200 + Math.cos(t*.9)*55},100%,70%,0.14)`);
+    glo.addColorStop(1,   'transparent');
+    ctx.fillStyle = glo; ctx.fillRect(0, 0, W, H);
+
+    t += .009;
+    frameN++;
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+// ═══════════════════════════════════════════
+// SCRYFALL
+// ═══════════════════════════════════════════
+const CARD_COUNT = 10;
+
+async function fetchCards() {
+  try {
+    const r = await fetch(
+      'https://api.scryfall.com/cards/search?q=set:neo+rarity:rare&order=random&unique=cards'
+    );
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    return d.data.slice(0, CARD_COUNT).map(c => ({
+      name : c.name,
+      image: c.image_uris?.normal ?? c.card_faces?.[0]?.image_uris?.normal ?? null,
+    }));
+  } catch {
+    return Array.from({length: CARD_COUNT}, (_,i) => ({name:`Arcane Card ${i+1}`, image:null}));
+  }
+}
+
+// ═══════════════════════════════════════════
+// LAYOUT
+// ═══════════════════════════════════════════
+const FALLBACK_BG = [
+  ['#180040','#3d0080'],['#001a40','#004080'],['#001f10','#005530'],
+  ['#3f0800','#8a1a00'],['#1e0045','#500080'],['#00203f','#005a8a'],
+  ['#300010','#7a0035'],['#0a1a00','#2a4a00'],['#1a1500','#484000'],['#001a1a','#004545'],
+];
+
+function computeLayout() {
+  const COLS=5, ROWS=2, hGap=11, vGap=14, hMar=22;
+  const ratio = 63/88;
+  let cw = (innerWidth - 2*hMar - (COLS-1)*hGap) / COLS;
+  let ch = cw / ratio;
+  const maxH = innerHeight * .54;
+  if (ROWS*ch + (ROWS-1)*vGap > maxH) { ch = (maxH-(ROWS-1)*vGap)/ROWS; cw = ch*ratio; }
+  cw = Math.min(cw, 148); ch = cw/ratio;
+  const totalW = COLS*cw + (COLS-1)*hGap;
+  const totalH = ROWS*ch + (ROWS-1)*vGap;
+  const sx = (innerWidth  - totalW)/2;
+  const sy = (innerHeight - totalH)/2 + 65;
+  return Array.from({length:CARD_COUNT}, (_,i) => {
+    const col=i%COLS, row=Math.floor(i/COLS);
+    const fan = (col-(COLS-1)/2)*1.6;
+    const arc = Math.abs(col-(COLS-1)/2)*2.5;
+    return { left:sx+col*(cw+hGap), top:sy+row*(ch+vGap)+arc,
+             width:cw, height:ch, rotate:fan+(Math.random()-.5)*1.2 };
+  });
+}
+
+// ═══════════════════════════════════════════
+// BUILD CARD ELEMENTS
+// ═══════════════════════════════════════════
+function buildCards(data, layout) {
+  data.forEach((card, i) => {
+    const pos = layout[i];
+
+    const wrap  = document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.id = `cw-${i}`;
+    wrap.style.left   = pos.left   + 'px';
+    wrap.style.top    = pos.top    + 'px';
+    wrap.style.width  = pos.width  + 'px';
+    wrap.style.height = pos.height + 'px';
+
+    const inner = document.createElement('div');
+    inner.className = 'card-inner';
+
+    // ── BACK — real MTG card back image ──
+    const back = document.createElement('div');
+    back.className = 'card-face card-back';
+    const backImg = new Image();
+    backImg.src = 'https://cards.scryfall.io/large/front/6/5/657b8956-9572-47e3-9cdd-209852c60c59.jpg?1562612088';
+    backImg.alt = 'card back';
+    back.appendChild(backImg);
+
+    // ── FRONT ──
+    const front = document.createElement('div');
+    front.className = 'card-face card-front';
+
+    if (card.image) {
+      const img = new Image();
+      img.src = card.image; img.alt = card.name;
+      front.appendChild(img);
+    } else {
+      const [c1, c2] = FALLBACK_BG[i % FALLBACK_BG.length];
+      front.style.background = `radial-gradient(ellipse at 32% 28%,${c1},${c2},#020010)`;
+      const fb = document.createElement('div');
+      fb.className = 'card-fallback';
+      fb.innerHTML = `<div style="font-size:18px;opacity:.4">✦</div>
+                      <div class="cf-name">${card.name}</div>`;
+      front.appendChild(fb);
+    }
+
+    // ── GLARE ──
+    const glare = document.createElement('div');
+    glare.className = 'card-glare';
+    front.appendChild(glare);
+
+    inner.appendChild(back);
+    inner.appendChild(front);
+    wrap.appendChild(inner);
+    document.body.appendChild(wrap);
+  });
+}
+
+// ═══════════════════════════════════════════
+// SPARKS
+// ═══════════════════════════════════════════
+const COLORS = ['#ff00cc','#cc00ff','#8800ff','#00ccff','#ffcc00','#ff6600','#00ff88','#fff'];
+
+function burstSparks(cx, cy) {
+  for (let i = 0; i < 95; i++) {
+    const el  = document.createElement('div');
+    el.className = 'spark';
+    const sz = 2 + Math.random()*11;
+    const cl = COLORS[Math.floor(Math.random()*COLORS.length)];
+    el.style.cssText = `width:${sz}px;height:${sz}px;
+      left:${cx-sz/2}px;top:${cy-sz/2}px;
+      background:${cl};box-shadow:0 0 ${sz*2}px ${cl};`;
+    document.body.appendChild(el);
+    const a = (i/95)*Math.PI*2 + (Math.random()-.5)*.6;
+    const d = 80 + Math.random()*330;
+    animate(el, {
+      translateX: Math.cos(a)*d,
+      translateY: Math.sin(a)*d,
+      opacity:[1,0], scale:[1,Math.random()*.4],
+      duration: 520+Math.random()*750, ease:'outExpo',
+      onComplete: () => el.remove(),
+    });
+  }
+}
+
+// ═══════════════════════════════════════════
+// FLIP  (rotateY on .card-inner)
+// ═══════════════════════════════════════════
+function flipCard(i, pos) {
+  const wrap  = document.getElementById(`cw-${i}`);
+  const inner = wrap.querySelector('.card-inner');
+
+  animate(inner, {
+    rotateY: [0, 90],
+    duration: 240, ease: 'inQuad',
+    onComplete: () => {
+      animate(inner, {
+        rotateY: [90, 180],
+        duration: 240, ease: 'outQuad',
+        onComplete: () => {
+          // card revealed — enable hover 3D
+          wrap.style.pointerEvents = 'auto';
+          wrap.style.cursor = 'pointer';
+          addHover(wrap, inner, pos);
+        },
+      });
+    },
+  });
+}
+
+// ═══════════════════════════════════════════
+// HOVER 3-D TILT + GLARE
+// ═══════════════════════════════════════════
+function addHover(wrap, inner, pos) {
+  const glare = inner.querySelector('.card-glare');
+
+  wrap.addEventListener('mousemove', e => {
+    const r = wrap.getBoundingClientRect();
+    const dx = (e.clientX - (r.left + r.width /2)) / (r.width /2); // -1 to +1
+    const dy = (e.clientY - (r.top  + r.height/2)) / (r.height/2);
+
+    // Subtle 3D tilt
+    animate(inner, {
+      rotateY: 180 + dx * 8,
+      rotateX:      -dy * 5,
+      duration: 150, ease: 'outQuad',
+    });
+
+    // glare
+    glare.style.opacity = '1';
+    glare.style.background =
+      `radial-gradient(circle at ${(dx+1)/2*100}% ${(dy+1)/2*100}%,
+       rgba(255,255,255,.15), transparent 65%)`;
+
+    // lift
+    animate(wrap, {
+      scale: 1.05,
+      duration: 150, ease: 'outQuad',
+    });
+  });
+
+  wrap.addEventListener('mouseleave', () => {
+    animate(inner, {
+      rotateY: 180 + pos.rotate*.2, // subtle lean for fan angle
+      rotateX: 0,
+      duration: 500, ease: 'outBack',
+    });
+    animate(wrap, { scale: 1, duration: 400, ease: 'outBack' });
+    glare.style.opacity = '0';
+  });
+}
+
+// ═══════════════════════════════════════════
+// DEAL  — fly face-down, then flip
+// ═══════════════════════════════════════════
+function dealCards(packCX, packCY, layout) {
+  layout.forEach((pos, i) => {
+    const wrap   = document.getElementById(`cw-${i}`);
+    const cardCX = pos.left + pos.width  / 2;
+    const cardCY = pos.top  + pos.height / 2;
+    const dx     = packCX - cardCX;
+    const dy     = packCY - cardCY;
+    const spin   = (Math.random()<.5?1:-1) * (260+Math.random()*180);
+
+    const landDelay = 60 + i*95;
+
+    animate(wrap, {
+      opacity   : [0, 1],
+      translateX: [dx, 0],
+      translateY: [dy, 0],
+      rotate    : [spin, pos.rotate],
+      scale     : [0.06, 1],
+      delay     : landDelay,
+      duration  : 780,
+      ease      : 'outBack(1.25)',
+      onComplete: () => {
+        // stagger flip start after landing
+        setTimeout(() => flipCard(i, pos), 80 + i * 70);
+      },
+    });
+  });
+}
+
+// ═══════════════════════════════════════════
+// OPEN SEQUENCE
+// ═══════════════════════════════════════════
+let opened = false;
+
+function openPack(layout) {
+  if (opened) return;
+  opened = true;
+
+  const btn   = document.getElementById('open-btn');
+  const pack3d = document.getElementById('pack-3d');
+  const front  = document.getElementById('pf-front');
+
+  btn.style.pointerEvents = 'none';
+  pack3d.style.animation  = 'none'; // freeze float
+
+  const rect   = front.getBoundingClientRect();
+  const packCX = rect.left + rect.width  / 2;
+  const packCY = rect.top  + rect.height / 2;
+
+  animate(btn, { opacity:0, scale:.8, duration:240, ease:'outQuad',
+    onComplete: () => btn.style.display='none' });
+
+  // shake
+  animate(pack3d, {
+    translateX: [0,-18,18,-14,14,-8,8,-4,4,0],
+    duration: 740, ease: 'inOutSine',
+    onComplete: () => {
+
+      // flash
+      front.style.boxShadow = '0 0 60px #fff, 0 0 160px #9900ff, 0 0 360px #ff00cc';
+      front.style.filter    = 'brightness(2.5)';
+
+      // implode
+      animate(pack3d, {
+        scale:[1, 1.2, 0], opacity:[1,1,0],
+        delay:60, duration:460, ease:'inExpo',
+        onComplete: () => {
+          document.getElementById('pack-scene').style.display = 'none';
+          burstSparks(packCX, packCY);
+          dealCards(packCX, packCY, layout);
+        },
+      });
+    },
+  });
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+async function init() {
+  const cards  = await fetchCards();
+  const layout = computeLayout();
+
+  buildCards(cards, layout);
+
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('scene').style.display   = 'flex';
+
+  // pack mouse parallax (before opening)
+  const pack3d = document.getElementById('pack-3d');
+  document.addEventListener('mousemove', e => {
+    if (opened) return;
+    const rx = ((e.clientY - innerHeight/2)/(innerHeight/2)) * -8;
+    const ry = ((e.clientX - innerWidth /2)/(innerWidth /2)) *  8;
+    pack3d.style.transform = `rotateY(${-10+ry*.3}deg) rotateX(${4+rx*.2}deg)`;
+  });
+
+  document.getElementById('open-btn')
+    .addEventListener('click', () => openPack(layout));
+}
+
+init();
+</script>
+</body>
+</html>

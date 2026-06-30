@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shader Lab · anime.js demos</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #030012;
+  min-height: 100vh;
+  font-family: 'Palatino Linotype', Palatino, serif;
+  color: #fff;
+  overflow-x: hidden;
+}
+
+#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+.page {
+  position: relative; z-index: 1;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 52px 32px 100px;
+}
+
+/* ── HEADER ── */
+.back {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(180,100,255,.55); text-decoration: none;
+  margin-bottom: 36px; transition: color .2s;
+}
+.back:hover { color: rgba(200,140,255,.9); }
+
+header { margin-bottom: 52px; }
+
+.eyebrow {
+  font-size: 9px; letter-spacing: 5px; text-transform: uppercase;
+  color: rgba(160,80,255,.4); margin-bottom: 14px;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+h1 {
+  font-size: clamp(36px, 6vw, 68px);
+  font-style: italic; font-weight: 900; line-height: 1.0; margin-bottom: 16px;
+  background: linear-gradient(135deg, #fff 0%, #cc80ff 30%, #ff40cc 65%, #ff8040 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  filter: drop-shadow(0 0 50px rgba(180,0,255,.4));
+}
+
+.subtitle {
+  font-size: 13px; color: rgba(255,255,255,.35);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  margin-bottom: 10px;
+}
+
+.hint {
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(180,100,255,.4);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ── CARD CREDIT ── */
+.card-credit {
+  font-size: 10px; color: rgba(255,255,255,.2);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  margin-bottom: 36px; letter-spacing: 1px;
+}
+.card-credit a { color: rgba(160,100,255,.4); text-decoration: none; }
+.card-credit a:hover { color: rgba(180,120,255,.7); }
+
+/* ── GRID ── */
+.shader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 24px;
+}
+
+/* ── PANEL ── */
+.shader-panel {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.09);
+  background: #040018;
+  cursor: crosshair;
+  transition: border-color .3s;
+}
+.shader-panel:hover { border-color: rgba(180,80,255,.35); }
+
+.gl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── PANEL LABEL ── */
+.panel-info {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 40px 18px 18px;
+  background: linear-gradient(transparent, rgba(3,0,18,.92) 40%);
+  display: flex; align-items: flex-end; gap: 12px;
+  pointer-events: none;
+}
+
+.panel-num {
+  font-size: 9px; letter-spacing: 3px;
+  color: rgba(180,80,255,.6);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  flex-shrink: 0; padding-bottom: 2px;
+}
+
+.panel-info h3 {
+  font-size: 15px; font-weight: 700; font-style: italic;
+  color: #fff; margin-bottom: 3px;
+}
+
+.panel-info p {
+  font-size: 10px; color: rgba(255,255,255,.38);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: .5px;
+}
+
+/* ── LOADING STATE ── */
+.shader-panel.loading::after {
+  content: 'Loading card...';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(180,80,255,.4);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div class="page">
+  <a class="back" href="../">← demos</a>
+
+  <header>
+    <p class="eyebrow">Three.js · WebGL · GLSL</p>
+    <h1>Shader Lab</h1>
+    <p class="subtitle">Six GLSL fragment shaders applied to a 3D Magic: The Gathering card</p>
+    <p class="hint">Move your mouse over each card to interact</p>
+  </header>
+
+  <p class="card-credit" id="credit">Card art from <a href="https://scryfall.com" target="_blank">Scryfall</a> · rendered in Three.js · GLSL fragment shaders</p>
+
+  <div class="shader-grid" id="grid"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+
+/* ════════════════════════════════════════
+   SHADER DEFINITIONS
+════════════════════════════════════════ */
+
+const VERT = /* glsl */`
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const FRAGS = [
+
+/* 01 — ACID MELT */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+vec3 rgb2hsv(vec3 c) {
+  vec4 K = vec4(0., -1./3., 2./3., -1.);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  return vec3(abs(q.z + (q.w - q.y) / (6.*d + 1e-9)), d / (q.x + 1e-9), q.x);
+}
+
+vec3 hsv2rgb(vec3 c) {
+  vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.)) * 6. - 3.);
+  return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y);
+}
+
+void main() {
+  float t = uTime;
+  float mDist = length(vUv - uMouse);
+
+  vec3 col = texture2D(uTexture, vUv).rgb;
+
+  // Hue rotation radiating outward from cursor — full rainbow cycle over time
+  vec3 hsv = rgb2hsv(col);
+  hsv.x = fract(hsv.x + t * 0.14 + mDist * 0.55);
+  hsv.y = min(hsv.y * 1.7 + 0.25, 1.0);  // neon-ify
+  col = hsv2rgb(hsv);
+
+  // Luminance-contour neon bands — colors follow Nicol Bolas's own shapes
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  float bands = sin(luma * 10.0 - t * 1.8) * 0.5 + 0.5;
+  vec3 bandCol = hsv2rgb(vec3(fract(luma * 0.5 + t * 0.1), 1.0, 1.0));
+  col = mix(col, bandCol, bands * bands * 0.45);
+
+  // Concentric mouse ripples with cycling hue
+  float rings = sin(mDist * 9.0 - t * 2.2) * 0.5 + 0.5;
+  col = mix(col, hsv2rgb(vec3(fract(rings * 0.4 + t * 0.07), 1.0, 1.0)), rings * 0.26);
+
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 02 — GLITCH DATABEND */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+float rand(vec2 co) {
+  return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+  // Damage field: intense at mouse, low baseline everywhere
+  float dist = length(vUv - uMouse);
+  float damage = exp(-dist * 1.6) + 0.07;
+  float tSlice = floor(uTime * 14.0);
+
+  vec2 uv = vUv;
+
+  // ── HORIZONTAL SLICE TEARS ──
+  float sliceH = 0.022;
+  float sliceRow = floor(uv.y / sliceH);
+  float sRand = rand(vec2(sliceRow, tSlice * 0.09));
+  if (sRand > 1.0 - damage * 0.7) {
+    float tear = (rand(vec2(sliceRow + 0.1, tSlice)) - 0.5) * 0.55 * damage;
+    uv.x = fract(uv.x + tear);
+  }
+
+  // ── BLOCK DISPLACEMENT ──
+  float bSize = 0.11;
+  vec2 block = floor(uv / bSize);
+  float bRand = rand(block + tSlice * 0.037);
+  if (bRand > 1.0 - damage * 0.3) {
+    uv.x += (rand(block + 0.7) - 0.5) * 0.3 * damage;
+    uv.y += (rand(block + 1.3) - 0.5) * 0.14 * damage;
+    uv = fract(uv);
+  }
+
+  // ── RGB CHANNEL SPLIT ──
+  float chrom = damage * 0.055;
+  float r = texture2D(uTexture, clamp(vec2(uv.x + chrom * 1.9, uv.y + chrom * 0.25), 0., 1.)).r;
+  float g = texture2D(uTexture, clamp(uv, 0., 1.)).g;
+  float b = texture2D(uTexture, clamp(vec2(uv.x - chrom * 1.7, uv.y - chrom * 0.2), 0., 1.)).b;
+  vec3 col = vec3(r, g, b);
+
+  // ── COLOR INVERSION BLOCKS ──
+  float iRand = rand(block + tSlice * 0.021 + 5.7);
+  if (iRand > 1.0 - damage * 0.22) col = 1.0 - col;
+
+  // ── VERTICAL BLEED STREAKS (datamosh signature) ──
+  float bleedX = floor(vUv.x * 52.0);
+  float bleedRand = rand(vec2(bleedX * 0.01, tSlice * 0.013));
+  if (bleedRand > 0.82) {
+    float bleedY = rand(vec2(bleedX, tSlice)) * 0.35;
+    vec3 bleed = texture2D(uTexture, vec2(vUv.x, clamp(vUv.y + bleedY, 0., 1.))).rgb;
+    float bleedStr = clamp((bleedRand - 0.82) * 5.5 * damage, 0., 1.);
+    col = mix(col, bleed * vec3(2.5, 0.1, 0.08), bleedStr);
+  }
+
+  // ── SCANLINES + NOISE STATIC ──
+  col += sin(vUv.y * 220.0) * 0.03;
+  float staticN = rand(uv * 3.7 + tSlice * 0.001);
+  col = mix(col, vec3(staticN), damage * 0.12);
+
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 03 — LIQUID CAUSTICS */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+float caustic(vec2 p) {
+  float v = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i) * 1.618;
+    float c = cos(fi), s = sin(fi);
+    p = mat2(c,-s,s,c) * p;
+    p += vec2(cos(uTime * 0.35 + fi * 1.8), sin(uTime * 0.28 + fi)) * 0.4;
+    v += abs(sin(p.x + sin(p.y + uTime * 0.4)));
+  }
+  return v / 5.0;
+}
+
+void main() {
+  vec2 dir = vUv - uMouse;
+  float dist = length(dir);
+  float ripple = sin(dist * 28.0 - uTime * 5.0) * 0.018 / (dist * 12.0 + 1.0);
+  vec2 distUV = clamp(vUv + normalize(dir + 0.001) * ripple, 0.0, 1.0);
+  vec4 tex = texture2D(uTexture, distUV);
+
+  float c = caustic(vUv * 4.5 + uMouse * 0.8);
+  vec3 tint = mix(vec3(0.05, 0.35, 1.0), vec3(0.0, 1.0, 0.7), vUv.y);
+  vec3 result = tex.rgb + tint * c * 0.55;
+  gl_FragColor = vec4(result, 1.0);
+}`,
+
+/* 04 — CRYSTALLINE FRACTURE */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+vec2 hash2(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+vec3 hue2rgb(float h) {
+  return clamp(abs(fract(h + vec3(1,2,3)/3.) * 6. - 3.) - 1., 0., 1.);
+}
+
+void main() {
+  // Mouse = shatter epicenter: finer fracture closer to cursor
+  float shatterDist = length(vUv - uMouse);
+  float shatterStr = exp(-shatterDist * 2.8);
+  float scale = 6.0 + shatterStr * 6.0;
+
+  vec2 scaledUV = vUv * scale;
+  vec2 cellID = floor(scaledUV);
+  vec2 localUV = fract(scaledUV);
+
+  float minDist = 10.0, nextDist = 10.0;
+  vec2 nearPoint = vec2(0.5);
+  vec2 nearID = vec2(0.0);
+
+  // Voronoi — living crystal cells drift slowly over time
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      vec2 nb = cellID + vec2(dx, dy);
+      vec2 h = hash2(nb);
+      vec2 drift = vec2(
+        sin(uTime * 0.38 + h.x * 6.28) * 0.18,
+        cos(uTime * 0.31 + h.y * 6.28) * 0.18
+      );
+      vec2 point = vec2(dx, dy) + vec2(0.5) + (h - 0.5) * 0.7 + drift - localUV;
+      float d = length(point);
+      if (d < minDist) {
+        nextDist = minDist; minDist = d;
+        nearPoint = (nb + vec2(0.5) + (h - 0.5) * 0.7 + drift) / scale;
+        nearID = nb;
+      } else if (d < nextDist) {
+        nextDist = d;
+      }
+    }
+  }
+
+  nearPoint = clamp(nearPoint, 0.02, 0.98);
+
+  // Per-facet prismatic dispersion: R/G/B refract at different IOR
+  vec2 refDir = normalize(nearPoint - vUv + 0.0001);
+  float ior = 0.018 * (1.0 + shatterStr * 2.5);
+  float colR = texture2D(uTexture, clamp(nearPoint + refDir * ior * 1.45, 0., 1.)).r;
+  float colG = texture2D(uTexture, clamp(nearPoint + refDir * ior,        0., 1.)).g;
+  float colB = texture2D(uTexture, clamp(nearPoint + refDir * ior * 0.55, 0., 1.)).b;
+  vec3 col = vec3(colR, colG, colB);
+
+  // Crystal edge glow — light catching the cut facet boundaries
+  float edge = nextDist - minDist;
+  float edgeGlow = exp(-edge * 20.0) * (1.0 + shatterStr * 3.0);
+  float cellHue = fract(hash2(nearID).x + uTime * 0.04);
+  vec3 edgeColor = mix(vec3(0.4, 0.85, 1.0), vec3(1.0, 0.25, 0.65), cellHue);
+  col += edgeColor * edgeGlow * 0.65;
+
+  // Specular glint per facet (bright highlight as facet faces the light)
+  float specPhase = fract(hash2(nearID).y + atan(refDir.y, refDir.x) / 6.28318 + uTime * 0.08);
+  float spec = exp(-abs(specPhase - 0.5) * 14.0) * (0.15 + shatterStr * 0.85);
+  col += vec3(1.0, 0.92, 1.0) * spec * 0.55;
+
+  // Extra brightness at shatter zone edges
+  col += vec3(0.15, 0.45, 0.9) * edgeGlow * shatterStr * 0.45;
+
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 05 — HEAT WARP */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(
+    mix(hash(i), hash(i+vec2(1,0)), f.x),
+    mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+
+void main() {
+  vec2 heatDir = vUv - uMouse;
+  float heatDist = length(heatDir);
+  float heatStr = exp(-heatDist * 2.8) * 0.055;
+
+  vec2 np = vUv * 7.0 + vec2(0.0, uTime * 1.2);
+  float nx = noise(np) * 2.0 - 1.0;
+  float ny = noise(np + vec2(5.2, 1.3)) * 2.0 - 1.0;
+
+  vec2 warp = vec2(nx, ny) * heatStr + heatDir * heatStr * 0.4;
+  vec4 warped = texture2D(uTexture, clamp(vUv + warp, 0.0, 1.0));
+  vec3 result = mix(warped.rgb, warped.rgb * vec3(1.3, 0.7, 0.2), heatStr * 12.0);
+  gl_FragColor = vec4(result, 1.0);
+}`,
+
+/* 06 — VOID GRAVITY */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+void main() {
+  vec2 delta = vUv - uMouse;
+  float dist = length(delta);
+
+  float lens = 0.13 * exp(-dist / 0.28);
+  vec2 lensedUV = clamp(vUv - normalize(delta + 0.001) * lens, 0.01, 0.99);
+  vec4 tex = texture2D(uTexture, lensedUV);
+
+  float voidStr = exp(-dist * 3.8);
+  vec3 result = mix(tex.rgb, vec3(0.0, 0.0, 0.06), voidStr * 0.85);
+
+  float angle = atan(delta.y, delta.x);
+  float swirl = sin(angle * 6.0 - dist * 22.0 + uTime * 2.2) * 0.5 + 0.5;
+  float swirlMask = exp(-dist * 2.2) * (1.0 - voidStr);
+  result += vec3(0.18, 0.0, 0.4) * swirl * swirlMask * 1.8;
+
+  float edgeGlow = exp(-abs(dist - 0.18) * 28.0);
+  result += vec3(0.35, 0.05, 0.6) * edgeGlow * (1.0 - voidStr * 0.7);
+
+  gl_FragColor = vec4(result, 1.0);
+}`,
+
+/* 07 — PULSE (click to trigger) */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+uniform vec2 uClickPos;
+uniform float uClickTime;
+varying vec2 vUv;
+
+vec3 hue2rgb(float h) {
+  return clamp(abs(fract(h + vec3(1,2,3)/3.) * 6. - 3.) - 1., 0., 1.);
+}
+
+void main() {
+  vec4 base = texture2D(uTexture, vUv);
+  float elapsed  = max(0.0, uTime - uClickTime);
+  float fromClick = length(vUv - uClickPos);
+
+  // Two expanding wave rings: fast primary + slower echo
+  float w1 = exp(-abs(fromClick - elapsed * 1.5)  * 18.0) * exp(-elapsed * 0.9);
+  float w2 = exp(-abs(fromClick - elapsed * 0.85) * 14.0) * exp(-elapsed * 0.6) * 0.55;
+  vec3 waveCol = hue2rgb(elapsed * 0.2 + fromClick) * (w1 + w2) * 2.0;
+
+  // White flash on impact
+  float flash = exp(-elapsed * 3.5) * 0.8;
+
+  // Idle: colour-shifting aura follows the mouse
+  float mDist = length(vUv - uMouse);
+  float aura  = exp(-mDist * 3.5) * (0.5 + 0.5 * sin(uTime * 2.0));
+  vec3 auraCol = hue2rgb(uTime * 0.08 + mDist * 1.5) * aura * 0.28;
+
+  // Heartbeat brightness pulse
+  float beat = pow(sin(uTime * 1.4) * 0.5 + 0.5, 3.0);
+
+  vec3 col = base.rgb + waveCol + vec3(1.0) * flash + auraCol + base.rgb * beat * 0.06;
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 08 — SHATTER (click to trigger) */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+uniform vec2 uClickPos;
+uniform float uClickTime;
+varying vec2 vUv;
+
+vec2 hash2(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+void main() {
+  // 0 → explodes over 1.5 s → reassembles by 4 s
+  float elapsed = clamp(uTime - uClickTime, 0.0, 4.0);
+  float shatStr = elapsed < 1.5
+    ? elapsed / 1.5
+    : max(0.0, 1.0 - (elapsed - 1.5) / 2.5);
+
+  // Voronoi glass-shard cells
+  float scale = 9.0;
+  vec2 sc = vUv * scale, ci = floor(sc), cf = fract(sc);
+  float md = 10.0, nd = 10.0;
+  vec2 nearID = vec2(0.), nearCenter = vec2(0.5);
+
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      vec2 nb = ci + vec2(dx, dy);
+      vec2 h  = hash2(nb);
+      vec2 pt = vec2(dx, dy) + h - cf;
+      float d = length(pt);
+      if (d < md) { nd = md; md = d; nearID = nb; nearCenter = (nb + h) / scale; }
+      else if (d < nd) nd = d;
+    }
+  }
+
+  // Each shard flies radially from click point
+  vec2 flyDir  = normalize(nearCenter - uClickPos + 0.001);
+  float flyAmt = exp(-length(nearCenter - uClickPos) * 2.8) * 0.55 * shatStr;
+
+  // Reverse-map: where did this pixel come from before shattering?
+  vec2 rawUV = vUv - flyDir * flyAmt;
+  float inBounds = step(0.01, rawUV.x) * step(rawUV.x, 0.99) *
+                   step(0.01, rawUV.y) * step(rawUV.y, 0.99);
+  vec3 col = texture2D(uTexture, clamp(rawUV, 0.01, 0.99)).rgb * inBounds;
+
+  // Purple crack glow at shard edges
+  float edge = nd - md;
+  float crack = exp(-edge * 20.0) * shatStr;
+  col += vec3(0.5, 0.1, 1.0) * crack * 1.3;
+  col *= 1.0 - crack * 0.5;
+
+  // Idle: mouse traces edge lines when intact
+  float mEdge = exp(-length(vUv - uMouse) * 5.0) * exp(-edge * 14.0) * (1.0 - shatStr);
+  col += vec3(0.25, 0.15, 0.9) * mEdge * 0.55;
+
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 09 — INFERNO */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p*2.1 + vec2(1.7,2.3); a *= 0.5; }
+  return v;
+}
+
+void main() {
+  vec4 base = texture2D(uTexture, vUv);
+
+  // Fan flame toward mouse X; extra fire at cursor
+  vec2 fUV = vUv + vec2((uMouse.x - 0.5) * 0.15, 0.0);
+  float n  = fbm(vec2(fUV.x * 2.5,  fUV.y * 1.8 - uTime * 1.4));
+  float n2 = fbm(vec2(fUV.x * 3.5 + 1.3, fUV.y * 2.5 - uTime * 2.1));
+  float flame = (n + n2 * 0.6) / 1.6;
+
+  float heightMask = pow(max(0.0, 1.0 - vUv.y * 1.2), 1.5) * 1.8;
+  float mouseFire  = exp(-length(vUv - uMouse) * 3.0) * 0.9;
+  float fireStr = clamp((flame * (heightMask + mouseFire) - 0.1) * 2.5, 0.0, 1.0);
+
+  // Palette: black → deep red → orange → yellow → white
+  vec3 fc = mix(vec3(0.0),         vec3(0.7, 0.0, 0.0),  smoothstep(0.0,  0.3,  fireStr));
+  fc       = mix(fc,               vec3(1.0, 0.4, 0.0),  smoothstep(0.2,  0.5,  fireStr));
+  fc       = mix(fc,               vec3(1.0, 0.9, 0.1),  smoothstep(0.5,  0.75, fireStr));
+  fc       = mix(fc,               vec3(1.0, 1.0, 0.95), smoothstep(0.82, 1.0,  fireStr));
+
+  vec3 col = mix(base.rgb, base.rgb * 0.5 + fc, fireStr);
+  col += vec3(0.6, 0.15, 0.0) * (1.0 - vUv.y) * 0.1; // ambient heat glow
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 10 — ARCANE VEIL */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+vec3 hue2rgb(float h) {
+  return clamp(abs(fract(h + vec3(1,2,3)/3.) * 6. - 3.) - 1., 0., 1.);
+}
+float ring(vec2 p, float r, float w) { return exp(-abs(length(p) - r) * w); }
+
+void main() {
+  vec4 base = texture2D(uTexture, vUv);
+  vec2 p = vUv - uMouse;
+  float ang = atan(p.y, p.x);
+
+  // Three rotating rune rings
+  float r1 = ring(p, 0.20, 55.0) * (0.5 + 0.5 * sin(ang * 8.0  + uTime * 1.4));
+  float r2 = ring(p, 0.32, 45.0) * (0.5 + 0.5 * sin(ang * 14.0 - uTime * 1.0));
+  float r3 = ring(p, 0.44, 38.0) * (0.5 + 0.5 * sin(ang * 6.0  + uTime * 2.2));
+
+  vec3 arcane = vec3(0.0);
+  arcane += hue2rgb(0.78 + uTime * 0.04) * r1 * 1.8; // violet
+  arcane += hue2rgb(0.63 + uTime * 0.03) * r2 * 1.4; // indigo
+  arcane += hue2rgb(0.12 + uTime * 0.05) * r3 * 1.1; // gold
+
+  // Spoke glyphs
+  arcane += hue2rgb(0.82 + uTime * 0.07)
+            * abs(sin(ang * 8.0 + uTime * 0.6)) * exp(-length(p) * 5.0) * 0.6;
+
+  // Central portal glow
+  arcane += hue2rgb(0.72 + uTime * 0.09) * exp(-length(p) * 7.0);
+
+  // Sparkle particles on rings
+  float spark = step(0.97, fract(sin(ang * 40.0 + uTime * 4.0) * 43758.5)) * (r1 + r2) * 3.0;
+  arcane += vec3(1.0, 0.95, 1.0) * spark;
+
+  float blend = clamp(length(arcane) * 0.9, 0.0, 0.88);
+  vec3 col = mix(base.rgb, base.rgb * 0.45 + arcane, blend);
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 11 — FROST NOVA */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+vec2 hash2(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+void main() {
+  vec4 base = texture2D(uTexture, vUv);
+
+  // Ice breathes in from edges + pools at cursor
+  float edgeDist = min(min(vUv.x, 1.0-vUv.x), min(vUv.y, 1.0-vUv.y));
+  float advance  = 0.55 + 0.35 * sin(uTime * 0.45);
+  float icePct   = clamp(1.0 - edgeDist / advance, 0., 1.);
+  icePct = max(icePct, exp(-length(vUv - uMouse) * 3.2) * 0.85);
+
+  // Voronoi ice-crystal cell structure
+  float scale = 14.0;
+  vec2 sc = vUv * scale, ci = floor(sc), cf = fract(sc);
+  float md = 10.0, nd = 10.0;
+  vec2 nearID = vec2(0.);
+
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      vec2 nb = ci + vec2(dx, dy);
+      vec2 pt = vec2(dx, dy) + hash2(nb) - cf;
+      float d = length(pt);
+      if (d < md) { nd = md; md = d; nearID = nb; }
+      else if (d < nd) nd = d;
+    }
+  }
+
+  float facetBright = 0.7 + 0.3 * fract(sin(dot(nearID, vec2(12.9, 78.2))) * 43758.5);
+  float edge  = nd - md;
+  float crack = exp(-edge * 22.0);
+
+  // Ice colour: deep icy-blue → white at facet edges
+  vec3 iceColor = mix(vec3(0.55, 0.80, 0.98), vec3(0.85, 0.95, 1.0), facetBright);
+  iceColor += vec3(0.9, 0.97, 1.0) * crack * 1.5;
+
+  // Frost sparkle
+  float sparkle = step(0.988, fract(sin(dot(nearID, vec2(39.3, 11.1))) * 43758.5));
+  iceColor += vec3(1.0) * sparkle * icePct;
+
+  vec3 col = mix(base.rgb, base.rgb * 0.35 + iceColor * 0.75,
+                 icePct * (0.5 + crack * 0.5));
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`,
+
+/* 12 — SHADOW REALM */
+/* glsl */`
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uMouse;
+uniform float uTime;
+varying vec2 vUv;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+
+void main() {
+  vec4 base = texture2D(uTexture, vUv);
+  float edgeDist = min(min(vUv.x, 1.0-vUv.x), min(vUv.y, 1.0-vUv.y));
+
+  // Animated noise tendrils creep inward from edges
+  vec2 np = vUv * 3.5;
+  float tendrils = noise(np + vec2(0., uTime*0.25))
+                 * noise(np*2.1 - vec2(uTime*0.18, 0.))
+                 + noise(np*0.7 + vec2(uTime*0.1, uTime*0.13)) * 0.4;
+
+  float edgeShadow = clamp(1.0 - edgeDist * 5.5, 0., 1.);
+  float shadowStr  = clamp(edgeShadow * tendrils * 2.5
+                           + exp(-length(vUv - uMouse) * 2.8) * 0.8, 0., 1.);
+
+  float pulse = 0.5 + 0.5 * sin(uTime * 1.8);
+  vec3 shadowCol = mix(vec3(0.04, 0.0, 0.12), vec3(0.22, 0.0, 0.48), pulse * shadowStr);
+
+  // Eldritch eyes — glowing red spots that track the mouse
+  vec3 eyes = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    vec2 eSeed = vec2(fi * 0.17, fi * 0.29);
+    vec2 ePos  = vec2(0.15 + fract(sin(eSeed.x) * 43758.5) * 0.70,
+                      0.15 + fract(sin(eSeed.y) * 43758.5) * 0.70);
+    ePos += sin(vec2(uTime*0.22 + fi, uTime*0.31 + fi*1.3)) * 0.06;
+    float eyeGlow = exp(-length(vUv - ePos) * 28.0) * shadowStr;
+    vec2 gaze = ePos + normalize(uMouse - ePos + 0.001) * 0.015;
+    float pupil = exp(-length(vUv - gaze) * 30.0) * shadowStr;
+    eyes += vec3(1.0, 0.05, 0.0) * eyeGlow * 2.5 + vec3(0.9, 0.6, 0.0) * pupil * 0.9;
+  }
+
+  // Pulsing violet rim at card edges
+  float rim = exp(-edgeDist * 10.0) * (0.5 + 0.5 * sin(uTime*2.5 + edgeDist*20.0));
+
+  vec3 col = mix(base.rgb, shadowCol, shadowStr * 0.85);
+  col += eyes + vec3(0.35, 0.0, 0.75) * rim * 0.5;
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.0);
+}`
+
+];
+
+const LABELS = [
+  { name: 'Acid Melt',            desc: 'Hue cycling + neon contour bands + mouse ripples'                   },
+  { name: 'Glitch Databend',      desc: 'Digital corruption cascade · mouse is the damage epicenter'         },
+  { name: 'Liquid Caustics',      desc: 'Refractive water light with ripple distortion'                      },
+  { name: 'Crystalline Fracture', desc: 'Living Voronoi crystal with prismatic dispersion · mouse shatters'  },
+  { name: 'Heat Warp',            desc: 'Noise-driven heat shimmer from cursor hotspot'                      },
+  { name: 'Void Gravity',         desc: 'Gravitational lensing + swirling dark matter'                       },
+  { name: 'Pulse',                desc: 'Click to send a shockwave — rainbow rings expand from impact point' },
+  { name: 'Shatter',              desc: 'Click to explode the card into shards · reassembles automatically'  },
+  { name: 'Inferno',              desc: 'Fantasy fire rises from below · mouse fans the flames'              },
+  { name: 'Arcane Veil',          desc: 'Rotating rune rings orbit the cursor · gold · violet · indigo'      },
+  { name: 'Frost Nova',           desc: 'Ice crystals breathe in from the edges · cursor pools frost'        },
+  { name: 'Shadow Realm',         desc: 'Dark tendrils + eldritch eyes that track your cursor'               },
+];
+
+/* ════════════════════════════════════════
+   CARD BACK TEXTURE
+════════════════════════════════════════ */
+function makeCardBack() {
+  const c = document.createElement('canvas');
+  c.width = 420; c.height = 588;
+  const ctx = c.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, 420, 588);
+  bg.addColorStop(0, '#18082e'); bg.addColorStop(.5, '#0c0418'); bg.addColorStop(1, '#140826');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 420, 588);
+
+  // outer gold frame
+  ctx.strokeStyle = '#7a5a00'; ctx.lineWidth = 22;
+  ctx.beginPath(); ctx.roundRect(11, 11, 398, 566, 18); ctx.stroke();
+  ctx.strokeStyle = '#c49020'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(16, 16, 388, 556, 15); ctx.stroke();
+
+  // inner oval ring
+  ctx.strokeStyle = '#4a3800'; ctx.lineWidth = 16;
+  ctx.beginPath(); ctx.ellipse(210, 294, 145, 200, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#7a5800'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(210, 294, 155, 210, 0, 0, Math.PI * 2); ctx.stroke();
+
+  // decorative dots around oval
+  ctx.fillStyle = 'rgba(140,100,20,.35)';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(210 + Math.cos(a) * 160, 294 + Math.sin(a) * 216, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // center symbol
+  ctx.fillStyle = 'rgba(160,120,20,.22)';
+  ctx.font = 'bold 110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('✦', 210, 294);
+
+  // inner glow
+  const radGlow = ctx.createRadialGradient(210, 294, 0, 210, 294, 130);
+  radGlow.addColorStop(0, 'rgba(80,40,120,.15)');
+  radGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = radGlow; ctx.fillRect(0, 0, 420, 588);
+
+  return new THREE.CanvasTexture(c);
+}
+
+/* ════════════════════════════════════════
+   SCENE FACTORY
+════════════════════════════════════════ */
+function createScene(canvas, fragShader, cardTex, backTex) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x04001a);
+
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  renderer.setSize(W, H, false);
+
+  const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 100);
+  camera.position.z = 3.8;
+
+  // Subtle ambient + point light for the card edges
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  const pt = new THREE.PointLight(0xaa88ff, 1.5, 8);
+  pt.position.set(1.5, 2, 3);
+  scene.add(pt);
+
+  // Card geometry (MTG proportions: 63×88mm)
+  const geo = new THREE.BoxGeometry(1.45, 2.02, 0.028);
+
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x1a0a32, roughness: 0.8 });
+  const frontMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTexture:   { value: cardTex },
+      uMouse:     { value: new THREE.Vector2(0.5, 0.5) },
+      uTime:      { value: 0 },
+      uClickPos:  { value: new THREE.Vector2(0.5, 0.5) },
+      uClickTime: { value: -100.0 },
+    },
+    vertexShader: VERT,
+    fragmentShader: fragShader,
+  });
+  const backMat = new THREE.MeshBasicMaterial({ map: backTex });
+
+  // BoxGeometry face order: +X, -X, +Y, -Y, +Z (front), -Z (back)
+  const card = new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+  card.rotation.set(-0.06, 0.18, 0);
+  scene.add(card);
+
+  // Spring state
+  let txRY = 0.18, txRX = -0.06, cxRY = 0.18, cxRX = -0.06;
+  let hovered = false;
+  let currentT = 0;
+
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    frontMat.uniforms.uClickPos.value.set(
+      (e.clientX - r.left) / r.width,
+      1 - (e.clientY - r.top) / r.height
+    );
+    frontMat.uniforms.uClickTime.value = currentT;
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    const ny = (e.clientY - r.top)  / r.height;
+    frontMat.uniforms.uMouse.value.set(nx, 1 - ny);
+    txRY = 0.18 + (nx * 2 - 1) * 0.28;
+    txRX = -0.06 - (ny * 2 - 1) * 0.20;
+    hovered = true;
+  });
+  canvas.addEventListener('mouseleave', () => {
+    txRY = 0.18; txRX = -0.06; hovered = false;
+  });
+
+  // ResizeObserver for panel size changes
+  new ResizeObserver(() => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }).observe(canvas);
+
+  return {
+    render(t) {
+      currentT = t;
+      frontMat.uniforms.uTime.value = t;
+
+      const L = 0.09;
+      cxRY += (txRY - cxRY) * L;
+      cxRX += (txRX - cxRX) * L;
+
+      card.rotation.y = cxRY + (hovered ? 0 : Math.sin(t * 0.28) * 0.05);
+      card.rotation.x = cxRX + (hovered ? 0 : Math.cos(t * 0.20) * 0.03);
+
+      renderer.render(scene, camera);
+    }
+  };
+}
+
+/* ════════════════════════════════════════
+   BOOTSTRAP
+════════════════════════════════════════ */
+const grid = document.getElementById('grid');
+const credit = document.getElementById('credit');
+
+// Build panels
+LABELS.forEach((lbl, i) => {
+  const panel = document.createElement('div');
+  panel.className = 'shader-panel loading';
+  panel.style.height = '480px';
+  panel.innerHTML = `
+    <canvas class="gl-canvas" style="width:100%;height:100%;display:block;"></canvas>
+    <div class="panel-info">
+      <span class="panel-num">${String(i + 1).padStart(2, '0')}</span>
+      <div>
+        <h3>${lbl.name}</h3>
+        <p>${lbl.desc}</p>
+      </div>
+    </div>`;
+  grid.appendChild(panel);
+});
+
+// Fetch card image, then init all scenes
+async function init() {
+  let cardUrl, cardName;
+  try {
+    const r = await fetch('https://api.scryfall.com/cards/named?exact=nicol+bolas%2C+dragon-god');
+    const d = await r.json();
+    cardUrl = d.image_uris.large;
+    cardName = `${d.name} · ${d.set_name}`;
+  } catch (_) {
+    try {
+      const r = await fetch('https://api.scryfall.com/cards/named?exact=lightning+bolt&set=2xm');
+      const d = await r.json();
+      cardUrl = d.image_uris.large;
+      cardName = `${d.name} · ${d.set_name}`;
+    } catch (_2) {
+      console.error('Could not load card from Scryfall');
+      return;
+    }
+  }
+
+  if (cardName) {
+    credit.innerHTML = `Card: <em>${cardName}</em> · art via <a href="https://scryfall.com" target="_blank">Scryfall</a> · rendered in Three.js · GLSL fragment shaders`;
+  }
+
+  const loader = new THREE.TextureLoader();
+  let cardTex;
+  try {
+    cardTex = await new Promise((res, rej) => loader.load(cardUrl, res, undefined, rej));
+    cardTex.colorSpace = THREE.SRGBColorSpace;
+  } catch (_) {
+    console.error('Could not load card texture');
+    return;
+  }
+
+  const backTex = makeCardBack();
+
+  const panels = document.querySelectorAll('.shader-panel');
+  panels.forEach(p => p.classList.remove('loading'));
+
+  const canvases = document.querySelectorAll('.gl-canvas');
+  const scenes = Array.from(canvases).map((cv, i) =>
+    createScene(cv, FRAGS[i], cardTex, backTex)
+  );
+
+  let t = 0;
+  (function loop() {
+    t += 0.016;
+    scenes.forEach(s => s.render(t));
+    requestAnimationFrame(loop);
+  })();
+}
+
+init();
+</script>
+
+<script>
+/* ════════════════════════════════════════
+   BACKGROUND — triangle grid
+════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('bg');
+  const ctx    = canvas.getContext('2d');
+  const tri    = document.createElement('canvas');
+  const triCtx = tri.getContext('2d');
+  function resize() { canvas.width = tri.width = innerWidth; canvas.height = tri.height = innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  const BUCKETS = 24, STEP_HUE = 360 / BUCKETS, CAP = 1200;
+  const upB   = Array.from({length:BUCKETS}, () => ({xy: new Float32Array(CAP), n:0, sum:0}));
+  const downB = Array.from({length:BUCKETS}, () => ({xy: new Float32Array(CAP), n:0, sum:0}));
+  function refreshGrid(W, H, CX, CY) {
+    triCtx.clearRect(0,0,W,H);
+    const sz=96, s=sz*.46, cols=Math.ceil(W/sz)+3, rows=Math.ceil(H/(sz*.866))+3;
+    for(let b=0;b<BUCKETS;b++){upB[b].n=upB[b].sum=downB[b].n=downB[b].sum=0;}
+    for(let r=-1;r<rows;r++) for(let c=-1;c<cols;c++){
+      const x=c*sz+(r&1?sz*.5:0), y=r*sz*.866;
+      const d=Math.hypot(x-CX,y-CY)/Math.hypot(CX,CY);
+      const al=Math.max(0,(.55-d*.48)*(.45+Math.sin(bgT*1.2+d*5)*.35));
+      if(al<.02) continue;
+      const hue=((c*22+r*15+bgT*38)%360+360)%360;
+      const bi=Math.min(BUCKETS-1,Math.floor(hue/STEP_HUE));
+      const ub=upB[bi];
+      if(ub.n<CAP-1){ub.xy[ub.n++]=x;ub.xy[ub.n++]=y;ub.sum+=al;}
+      if(al>.08){const db=downB[(bi+12)%BUCKETS];if(db.n<CAP-1){db.xy[db.n++]=x;db.xy[db.n++]=y;db.sum+=al;}}
+    }
+    triCtx.lineWidth=1.0;
+    for(let b=0;b<BUCKETS;b++){
+      const ub=upB[b];
+      if(ub.n){triCtx.strokeStyle=`hsla(${b*STEP_HUE+bgT*38},100%,76%,${Math.min(ub.sum/(ub.n>>1),.72)})`;
+        triCtx.beginPath();
+        for(let i=0;i<ub.n;i+=2){const x=ub.xy[i],y=ub.xy[i+1];triCtx.moveTo(x,y-s);triCtx.lineTo(x+s*.866,y+s*.5);triCtx.lineTo(x-s*.866,y+s*.5);triCtx.closePath();}
+        triCtx.stroke();}
+      const db=downB[b];
+      if(db.n){triCtx.strokeStyle=`hsla(${b*STEP_HUE+bgT*38},100%,70%,${Math.min(db.sum/(db.n>>1)*.7,.55)})`;
+        triCtx.beginPath();
+        for(let i=0;i<db.n;i+=2){const x=db.xy[i],y=db.xy[i+1];triCtx.moveTo(x,y+s);triCtx.lineTo(x+s*.866,y-s*.5);triCtx.lineTo(x-s*.866,y-s*.5);triCtx.closePath();}
+        triCtx.stroke();}
+    }
+  }
+  let bgT=0, frameN=0;
+  (function frame(){
+    const W=canvas.width,H=canvas.height;
+    ctx.fillStyle='#030012'; ctx.fillRect(0,0,W,H);
+    if(frameN%8===0) refreshGrid(W,H,W/2,H/2);
+    ctx.drawImage(tri,0,0);
+    bgT+=.009; frameN++; requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>
